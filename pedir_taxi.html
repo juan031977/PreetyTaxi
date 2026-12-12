@@ -322,13 +322,11 @@
     const PRECIOS_VILLAS = { 'Lomas del Golf (Garita)': 1.50, 'Lomas del Golf (Adentro)': 1.75, 'Villas del Golf (Garita)': 1.50, 'Villas del Golf (Adentro)': 1.75, 'Monticello 1 (Garita)': 1.50, 'Monticello 1 (Adentro)': 1.75, 'Monticello 2 (Garita)': 1.50, 'Monticello 2 (Adentro)': 1.75, 'Villa Lido (Garita)': 1.50, 'Villa Lido (Adentro)': 1.75, 'Villa Alta (Garita)': 1.50, 'Villa Alta (Adentro)': 1.75, 'Villa Tivoli (Garita)': 1.50, 'Villa Tivoli (Adentro)': 1.75, 'Villa Navona (Garita)': 1.50, 'Villa Navona (Adentro)': 1.75, 'Villa Tiber (Garita)': 1.50, 'Villa Tiber (Adentro)': 1.75 };
     const PRECIOS_ESCUELAS = { 'El IJA': 2.50, 'La Internacional': 2.50, 'Panamerican School': 2.50, 'Saint George': 1.75, 'SAP': 1.50, 'Smart Academy': 1.50, 'Preparatory High School': 1.50, 'AIP': 1.50, 'Oxford School': 3.00, 'Metropolitan School of Panama': 6.00 };
     
-    // Lista base (se muestra en Rutas Externas)
     const PRECIOS_OTROS_BASE = { 
         'Cerro Viento Rural': 1.75, 
         'Las Trancas': 1.50,
         'Club de golf': 2.50
     };
-// Lista completa solo para Rutas Internas
     const PRECIOS_OTROS_INTERNAS = { 
         'Cerro Viento Rural': 1.75, 
         'Las Trancas': 1.50, 
@@ -350,8 +348,6 @@
             if(nomInput) { nomInput.value = savedName; nomInput.readOnly = true; }
         }
 
-        
-        // Cargar foto del pasajero ACTUAL (por número, no foto global de otra persona)
         (function cargarFotoPasajero() {
             const cel = String(localStorage.getItem('userCel') || localStorage.getItem('telefono_pasajero') || '').replace(/\D/g, '');
             if (!cel) return;
@@ -359,10 +355,9 @@
                 const url = s.val() || '';
                 if (url) {
                     localStorage.setItem('foto_pasajero_' + cel, url);
-                    localStorage.setItem('foto_pasajero', url); // compatibilidad
+                    localStorage.setItem('foto_pasajero', url);
                 } else {
                     localStorage.removeItem('foto_pasajero_' + cel);
-                    // Si la foto global era de otro usuario, limpiarla
                     localStorage.removeItem('foto_pasajero');
                 }
             }).catch(() => {});
@@ -625,8 +620,6 @@
         });
     }
 
-
-    // Conductores disponibles en tiempo real (enServicio + activo)
     function escucharConductoresDisponibles() {
         const box = document.getElementById('flota-disponible');
         const txt = document.getElementById('flota-texto');
@@ -636,13 +629,12 @@
         db.ref('conductores').on('value', function(snap) {
             let n = 0;
             const ahora = Date.now();
-            const MAX_MS = 3 * 60 * 1000; // 3 min sin señal = no contar
+            const MAX_MS = 3 * 60 * 1000;
             if (snap.exists()) {
                 snap.forEach(function(child) {
                     const d = child.val() || {};
                     if (d.estado !== 'activo') return;
                     if (d.enServicio !== true) return;
-                    // Solo cuenta si hubo actividad reciente (evita conductores "fantasma")
                     const ult = typeof d.ultimaActividad === 'number' ? d.ultimaActividad : 0;
                     if (!ult || (ahora - ult) > MAX_MS) return;
                     n++;
@@ -669,7 +661,6 @@
     }
 
     function pedirTaxi() {
-        // --- DESBLOQUEAR AUDIO AL HACER CLIC ---
         const audioLlego = document.getElementById('audioLlegoPasajero');
         if (audioLlego) {
             audioLlego.play().then(() => {
@@ -727,13 +718,12 @@
         btnSolicitar.disabled = true; 
         btnSolicitar.innerText = "BUSCANDO TAXI..."; 
         iniciarBanners();
+        viajeID = String(Date.now());
+        localStorage.setItem('viajeActivoID', viajeID);
         document.getElementById('estado-viaje-container').innerHTML = `
             <div style="text-align:center; color:#ffc107; font-weight:bold; margin-top:20px; font-size:16px; animation: pulse 2s infinite;">⏳ Lanzando alerta a la flota...</div>
-            <button class="btn-cancelar-viaje" onclick="cancelarViajeCliente('${Date.now()}')" style="margin-top: 15px; width: 100%;">❌ Cancelar Búsqueda</button>
+            <button class="btn-cancelar-viaje" onclick="cancelarViajeCliente('${viajeID}')" style="margin-top: 15px; width: 100%;">❌ Cancelar Búsqueda</button>
         `; 
-        viajeID = Date.now();
-        localStorage.setItem('viajeActivoID', viajeID);
-        // Foto SIEMPRE del número que pide el viaje (nunca de otro pasajero del mismo celular)
         const crearViajeConFoto = (fotoUrl) => {
             if (fotoUrl) {
                 localStorage.setItem('foto_pasajero_' + telefono, fotoUrl);
@@ -747,14 +737,13 @@
                 precio: precio, 
                 precio_numerico: parseFloat(precio.replace('B/. ', '')), 
                 estado: 'pendiente', 
-                timestamp: viajeID, 
+                timestamp: Number(viajeID), 
                 pasajero_nombre: nombrePasajeroActual,
                 telefono: telefono,
                 foto_pasajero: fotoUrl || null,
                 tipo_ruta: modoActual 
             }).then(() => { escucharEstadoViaje(viajeID); });
         };
-        // Prioridad: Firebase del teléfono actual → cache solo de ESE teléfono
         db.ref('pasajeros/' + telefono + '/foto_pasajero').once('value').then(s => {
             const url = s.val() || localStorage.getItem('foto_pasajero_' + telefono) || '';
             crearViajeConFoto(url);
@@ -802,8 +791,24 @@
     function escucharEstadoViaje(id) { 
         db.ref('viajes/' + id).on('value', (snapshot) => { 
             const viaje = snapshot.val(); 
-            if (!viaje) return; 
+            if (!viaje) {
+                if (relojPasajeroInterval) clearInterval(relojPasajeroInterval);
+                localStorage.removeItem('viajeActivoID');
+                resetFormularioUI();
+                db.ref('viajes/' + id).off();
+                return;
+            }
+            if (viaje.estado === 'pendiente') {
+                document.getElementById('btn-solicitar').disabled = true;
+                document.getElementById('btn-solicitar').innerText = "BUSCANDO TAXI...";
+                document.getElementById('estado-viaje-container').innerHTML = `
+                    <div style="text-align:center; color:#ffc107; font-weight:bold; margin-top:20px; font-size:16px; animation: pulse 2s infinite;">⏳ Lanzando alerta a la flota...</div>
+                    <button class="btn-cancelar-viaje" onclick="cancelarViajeCliente('${id}')" style="margin-top: 15px; width: 100%;">❌ Cancelar Búsqueda</button>
+                `;
+            }
             if (viaje.estado === 'conductor_asignado') { 
+                document.getElementById('btn-solicitar').disabled = true;
+                document.getElementById('btn-solicitar').innerText = "TAXI ASIGNADO";
                 const numeroConductor = viaje.conductorCel || 'Sin número'; 
                 db.ref('conductores/' + numeroConductor).once('value').then(snap => {
                     const datosConductor = snap.val() || {};
@@ -897,6 +902,8 @@
             } 
             if (viaje.estado === 'viaje_iniciado') { 
                 if (relojPasajeroInterval) clearInterval(relojPasajeroInterval);
+                document.getElementById('btn-solicitar').disabled = true;
+                document.getElementById('btn-solicitar').innerText = "VIAJE EN CURSO";
                 document.getElementById('estado-viaje-container').innerHTML = `
                     <div class="card-conductor">
                         <h3>🚗 Viaje en curso</h3>
@@ -933,12 +940,17 @@
         document.body.insertAdjacentHTML('beforeend', html); 
     } 
     function cancelarViajeCliente(id) { 
+        const idReal = id || viajeID || localStorage.getItem('viajeActivoID');
+        if (!idReal) {
+            resetFormularioUI();
+            return;
+        }
         if (confirm("¿Estás seguro de que deseas cancelar este viaje?")) { 
             if (relojPasajeroInterval) clearInterval(relojPasajeroInterval);
             cerrarBanners();
             localStorage.removeItem('viajeActivoID');
-            db.ref('viajes/' + id).off(); 
-            db.ref('viajes/' + id).update({ estado: 'cancelado' }).then(() => { resetFormularioUI(); }); 
+            db.ref('viajes/' + idReal).off(); 
+            db.ref('viajes/' + idReal).update({ estado: 'cancelado' }).then(() => { resetFormularioUI(); }); 
         } 
     } 
     function resetFormularioUI() { 

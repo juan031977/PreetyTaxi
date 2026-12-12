@@ -111,10 +111,6 @@
         let estoyEnViajeActivo = false;
         let intervaloReloj = null;
         let listenerNuevoViaje = null;
-        let listenerViajeRemovido = null;
-        let listenerViajeCambiado = null;
-        let listenerMisViajes = null;
-        let telefonoEscuchadoMisViajes = null;
 
         function iniciarApp() {
             audio.play().then(() => {
@@ -235,6 +231,7 @@
             document.getElementById('nombreConductor').textContent = datos.nombre; 
             verificarReseteoDiario(datos.telefono); 
             cargarHistorial6Dias(datos.telefono);
+            // Limpia "fantasma": al abrir el panel empieza desconectado
             db.ref('conductores/' + datos.telefono).update({
                 enServicio: false,
                 ultimaActividad: firebase.database.ServerValue.TIMESTAMP
@@ -273,10 +270,13 @@
             } catch (e) {}
         }
 
+        // Sincroniza el estado desde Firebase para mantenerlo seguro
         function escucharEstadoConductor(telefono) {
             db.ref('conductores/' + telefono).on('value', snap => {
                 const conductorData = snap.val() || {};
                 adminEstado = conductorData.estado || 'pendiente';
+                
+                // Si la base de datos dice expresamente true, está conectado; sino, desconectado por defecto
                 conductorConectado = (conductorData.enServicio === true);
 
                 if(conductorData) {
@@ -291,9 +291,7 @@
             
             if (adminEstado === 'bloqueado' || adminEstado === 'pendiente') {
                 conductorConectado = false;
-                if (datos && datos.telefono) {
-                    db.ref('conductores/' + datos.telefono).update({ enServicio: false, ultimaActividad: firebase.database.ServerValue.TIMESTAMP });
-                }
+                db.ref('conductores/' + datos.telefono).update({ enServicio: false, ultimaActividad: firebase.database.ServerValue.TIMESTAMP });
                 detenerHeartbeat();
                 document.getElementById('txtEstado').innerHTML = `<span style="color: #dc3545; font-weight: bold;">⛔ CUENTA RESTRINGIDA</span>`;
                 btnConexion.innerHTML = `❌ CUENTA INACTIVA / PENDIENTE`;
@@ -348,6 +346,7 @@
             });
         }
 
+        // Al abrir el panel: desconectar por defecto (evita fantasmas en la flota)
         function forzarDesconexionInicial() {
             if (!datos || !datos.telefono) return;
             detenerHeartbeat();
@@ -357,6 +356,7 @@
             });
         }
 
+        // Si cierra la app / pestaña → fuera de servicio
         window.addEventListener('pagehide', function() {
             if (datos && datos.telefono) {
                 detenerHeartbeat();
@@ -365,6 +365,7 @@
         });
         document.addEventListener('visibilitychange', function() {
             if (document.visibilityState === 'hidden') return;
+            // al volver visible, si estaba "conectado" renueva actividad
             if (conductorConectado && datos && datos.telefono) {
                 db.ref('conductores/' + datos.telefono).update({
                     enServicio: true,
@@ -373,41 +374,22 @@
             }
         });
 
-        function renderizarEstadoSinViajeActivo() {
-            if (!conductorConectado) {
-                document.getElementById('contenedor').innerHTML = '<div style="text-align:center; padding:35px; color:#666;">💤 Estás fuera de servicio.<br>No recibirás alertas ni viajes nuevos.</div>';
-            } else {
-                document.getElementById('contenedor').innerHTML = '<div style="text-align:center; padding:35px; color:#2EC4E6;">🟢 Estás en línea. Buscando viajes cercanos...</div>';
-            }
-        }
-
         function gestionarEscuchasDeViajes() {
-            const refPendientes = db.ref('viajes').orderByChild('estado').equalTo('pendiente');
+            // 1. Apagamos cualquier escucha previa de viajes nuevos para evitar duplicados o fugas
             if (listenerNuevoViaje) {
-                refPendientes.off('child_added', listenerNuevoViaje);
+                db.ref('viajes').orderByChild('estado').equalTo('pendiente').off('child_added', listenerNuevoViaje);
                 listenerNuevoViaje = null;
             }
-            if (listenerViajeRemovido) {
-                refPendientes.off('child_removed', listenerViajeRemovido);
-                listenerViajeRemovido = null;
-            }
-            if (listenerViajeCambiado) {
-                refPendientes.off('child_changed', listenerViajeCambiado);
-                listenerViajeCambiado = null;
-            }
 
-            if (datos && datos.telefono) {
-                if (listenerMisViajes && telefonoEscuchadoMisViajes) {
-                    db.ref('viajes').orderByChild('conductorCel').equalTo(telefonoEscuchadoMisViajes).off('value', listenerMisViajes);
-                }
-                telefonoEscuchadoMisViajes = datos.telefono;
-                listenerMisViajes = (snap) => {
+            // 2. Escuchar siempre los viajes propios activos (por si se desconectó accidentalmente a mitad de un viaje)
+            if(datos && datos.telefono) {
+                db.ref('viajes').orderByChild('conductorCel').equalTo(datos.telefono).on('value', (snap) => {
                     let hayViajeValido = false;
                     let viajeData = null;
 
                     snap.forEach((child) => {
-                        const v = child.val() || {};
-                        if (['conductor_asignado', 'conductor_llego', 'viaje_iniciado'].includes(v.estado)) {
+                        const v = child.val();
+                        if(['conductor_asignado', 'conductor_llego', 'viaje_iniciado'].includes(v.estado)) {
                             hayViajeValido = true;
                             estoyEnViajeActivo = true;
                             viajeData = v;
@@ -417,23 +399,22 @@
                     
                     if (!hayViajeValido) {
                         estoyEnViajeActivo = false;
-                        if (intervaloReloj) {
-                            clearInterval(intervaloReloj);
-                            intervaloReloj = null;
+                        if(intervaloReloj) clearInterval(intervaloReloj);
+                        
+                        if (!conductorConectado) {
+                            document.getElementById('contenedor').innerHTML = '<div style="text-align:center; padding:35px; color:#666;">💤 Estás fuera de servicio.<br>No recibirás alertas ni viajes nuevos.</div>';
+                        } else {
+                            document.getElementById('contenedor').innerHTML = '<div style="text-align:center; padding:35px; color:#2EC4E6;">🟢 Estás en línea. Buscando viajes cercanos...</div>';
                         }
-                        renderizarEstadoSinViajeActivo();
                     } else {
-                        if (intervaloReloj) {
-                            clearInterval(intervaloReloj);
-                            intervaloReloj = null;
-                        }
+                        if(intervaloReloj) clearInterval(intervaloReloj);
                         if (viajeData && viajeData.estado === 'conductor_asignado' && viajeData.tiempoAsignacion) {
                             intervaloReloj = setInterval(() => {
                                 const elReloj = document.getElementById('reloj-conductor');
-                                if (elReloj) {
+                                if(elReloj) {
                                     const tiempoPasado = Date.now() - viajeData.tiempoAsignacion;
                                     const tiempoRestante = (7 * 60 * 1000) - tiempoPasado;
-                                    if (tiempoRestante > 0) {
+                                    if(tiempoRestante > 0) {
                                         const mins = Math.floor(tiempoRestante / 60000);
                                         const secs = Math.floor((tiempoRestante % 60000) / 1000);
                                         elReloj.innerText = `⏱️ Tienes ${mins}:${secs < 10 ? '0'+secs : secs} para llegar`;
@@ -445,17 +426,17 @@
                             }, 1000);
                         }
                     }
-                };
-                db.ref('viajes').orderByChild('conductorCel').equalTo(datos.telefono).on('value', listenerMisViajes);
+                });
             }
 
+            // 3. SOLO SI ESTÁ CONECTADO, activamos la escucha de nuevos viajes pendientes
             if (conductorConectado && adminEstado !== 'bloqueado' && adminEstado !== 'pendiente') {
                 listenerNuevoViaje = (snap) => {
+                    // Doble validación de seguridad estricta
                     if (!conductorConectado) return; 
-                    const viaje = snap.val();
-                    if (!viaje || viaje.estado !== 'pendiente') return;
                     
                     if (!estoyEnViajeActivo) {
+                        const viaje = snap.val();
                         reproducirSonido();
                         mostrarPedido(snap.key, viaje);
 
@@ -474,31 +455,19 @@
                     }
                 };
 
-                listenerViajeRemovido = (snap) => {
+                db.ref('viajes').orderByChild('estado').equalTo('pendiente').on('child_added', listenerNuevoViaje);
+
+                db.ref('viajes').orderByChild('estado').equalTo('pendiente').on('child_removed', (snap) => {
                     const tarj = document.getElementById('pedido_' + snap.key);
                     if (tarj) tarj.remove();
-                };
-
-                listenerViajeCambiado = (snap) => {
-                    const tarj = document.getElementById('pedido_' + snap.key);
-                    const val = snap.val();
-                    if (tarj && (!val || val.estado !== 'pendiente')) {
-                        tarj.remove();
-                    }
-                };
-
-                refPendientes.on('child_added', listenerNuevoViaje);
-                refPendientes.on('child_removed', listenerViajeRemovido);
-                refPendientes.on('child_changed', listenerViajeCambiado);
-            } else if (!estoyEnViajeActivo) {
-                renderizarEstadoSinViajeActivo();
+                });
             }
         }
 
         function mostrarPedido(id, p) {
-            if (!p || p.estado !== 'pendiente') return;
-            if (document.getElementById('pedido_' + id)) return;
-            if (!conductorConectado) return;
+            if(document.getElementById('pedido_' + id)) return;
+            // Si por alguna razón extraña se abrió la tarjeta pero está desconectado, la borramos de inmediato
+            if(!conductorConectado) return;
 
             const estaBloqueado = (adminEstado === 'bloqueado' || adminEstado === 'pendiente');
             const fotoP = p.foto_pasajero || 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png';
@@ -523,22 +492,14 @@
             }
             if (adminEstado === 'bloqueado' || adminEstado === 'pendiente') return alert("❌ No puedes aceptar viajes hasta que tu cuenta sea activada.");
             
-            db.ref('viajes/' + id).once('value').then(snap => {
-                const v = snap.val();
-                if (!v || v.estado !== 'pendiente') {
-                    const tarj = document.getElementById('pedido_' + id);
-                    if (tarj) tarj.remove();
-                    return alert("⚠️ Este viaje ya no está disponible o fue cancelado.");
-                }
-                return db.ref('viajes/' + id).update({
-                    estado: 'conductor_asignado',
-                    conductorNombre: datos.nombre,
-                    conductorCel: datos.telefono,
-                    conductorVehiculo: datos.vehiculo,
-                    conductorColor: datos.color,
-                    conductorPlaca: datos.placa,
-                    tiempoAsignacion: firebase.database.ServerValue.TIMESTAMP
-                });
+            db.ref('viajes/' + id).update({
+                estado: 'conductor_asignado',
+                conductorNombre: datos.nombre,
+                conductorCel: datos.telefono,
+                conductorVehiculo: datos.vehiculo,
+                conductorColor: datos.color,
+                conductorPlaca: datos.placa,
+                tiempoAsignacion: firebase.database.ServerValue.TIMESTAMP
             });
         };
 

@@ -70,6 +70,17 @@
         .btn-block { background: var(--red); color: #fff; }
         .btn-reset { background: #0d6efd; color: #fff; }
         .btn-danger { background: #a71d2a; color: #fff; }
+        .reset-box { background:#1a0f0f; border:2px solid #dc3545; border-radius:16px; padding:16px; margin-bottom:14px; text-align:left; }
+        .reset-box h2 { font-size:16px; color:#ff6b7a; margin-bottom:6px; }
+        .reset-box p { font-size:13px; color:#9aadb8; margin-bottom:10px; line-height:1.5; }
+        .reset-row { display:flex; gap:8px; flex-wrap:wrap; }
+        .reset-row input { flex:1; min-width:160px; padding:14px; border-radius:10px; border:2px solid #dc3545; background:#152028; color:#fff; font-size:16px; outline:none; }
+        .btn-reset-viaje { background:#dc3545; color:#fff; width:100%; padding:16px; font-size:15px; font-weight:800; border:none; border-radius:10px; cursor:pointer; margin-top:10px; }
+        .btn-reset-viaje:active { transform:scale(0.98); }
+        .viaje-colgado { background:#121a1f; border:1px solid #2a3a45; border-radius:12px; padding:12px; margin-top:10px; }
+        .viaje-colgado b { color:#FFC107; }
+        .viaje-colgado small { color:#9aadb8; }
+        .btn-mini-reset { background:#dc3545; color:#fff; border:none; padding:10px 14px; border-radius:8px; font-weight:800; cursor:pointer; margin-top:8px; }
         .btn-info { background: var(--cyan-dark); color: #fff; }
         .buscador {
             width: 100%;
@@ -358,6 +369,17 @@
         <button class="btn btn-corte" onclick="corteDiario()">🌙 BLOQUEO GENERAL (Forzar Cuota B/. 2.00)</button>
         <button class="btn btn-reporte" onclick="window.open('admin_reporte_diario.html', '_blank')">📊 REPORTE DIARIO</button>
         <button class="btn btn-semana" onclick="cierreSemanal()">🔄 RESETEO TOTAL (Borrar Deudas y Viajes)</button>
+
+        <div class="reset-box">
+            <h2>🆘 RESETEAR VIAJE COLGADO DEL CLIENTE</h2>
+            <p>Cuando un cliente te llama porque su pantalla quedó en <b>RECUPERANDO VIAJE...</b> o <b>BUSCANDO TAXI...</b> y no lo deja pedir otro.<br>Escribe su número, dale a BUSCAR, y luego a RESETEAR. Eso cancela su viaje en Firebase, libera al conductor y le desbloquea la pantalla sin que tenga que borrar nada.</p>
+            <div class="reset-row">
+                <input type="tel" id="telReseteo" placeholder="Ej: 67604007 o 50767604007" inputmode="numeric">
+                <button class="btn btn-info" style="padding:14px 18px;font-size:14px;" onclick="buscarViajeColgado()">🔍 BUSCAR VIAJE</button>
+            </div>
+            <div id="resultadoReseteo"></div>
+            <div id="listaViajesActivos"></div>
+        </div>
         
         <input type="text" id="buscador" class="buscador" onkeyup="aplicarFiltros()" placeholder="🔍 Buscar por teléfono, correo o nombre...">
         
@@ -717,7 +739,90 @@
         });
     }
 
+    // ===== 🆘 RESETEO DE VIAJE COLGADO =====
+    function limpiarTelReset(tel) { return String(tel || '').replace(/\D/g, ''); }
+    function telCoincide(telViaje, telBuscado) {
+        const a = limpiarTelReset(telViaje), b = limpiarTelReset(telBuscado);
+        if (!a || !b) return false;
+        // Coincide si es igual, o si uno termina con el otro (50767604007 vs 67604007)
+        return a === b || a.endsWith(b) || b.endsWith(a);
+    }
+    function liberarConductorDeViaje(viaje) {
+        const cel = viaje && (viaje.conductorCel || viaje.telefono_conductor || viaje.conductor_telefono || viaje.conductor);
+        if (!cel) return Promise.resolve();
+        const limpio = limpiarTelReset(cel);
+        if (!limpio) return Promise.resolve();
+        return db.ref('conductores/' + limpio).update({ enServicio: false, viajeActivo: null, viaje_actual: null }).catch(function(){});
+    }
+    function resetearViajeColgado(viajeId, conductorCelDeBoton) {
+        if (!viajeId) return alert('No hay viaje para resetear');
+        if (!confirm('¿Resetear este viaje? Se cancelará en Firebase, se liberará al conductor y el cliente podrá pedir otro taxi.')) return;
+        db.ref('viajes/' + viajeId).once('value').then(function(snap){
+            const v = snap.val() || {};
+            const celCond = conductorCelDeBoton || v.conductorCel || v.telefono_conductor || v.conductor_telefono;
+            return db.ref('viajes/' + viajeId).update({
+                estado: 'cancelado_por_admin',
+                motivo_cancelacion: 'reseteo_admin_panel',
+                reseteado_por: sessionStorage.getItem('admin_user') || 'admin',
+                reseteado_en: Date.now()
+            }).then(function(){ return liberarConductorDeViaje({ conductorCel: celCond }); });
+        }).then(function(){
+            alert('✅ Listo. Viaje reseteado y conductor liberado. Dile al cliente que recargue o espere 3 segundos, su pantalla se va a desbloquear sola.');
+            document.getElementById('resultadoReseteo').innerHTML = '';
+            buscarViajeColgado();
+            cargarViajesActivos();
+        }).catch(function(e){ alert('Error reseteando: ' + e.message); });
+    }
+    function buscarViajeColgado() {
+        const tel = document.getElementById('telReseteo').value || '';
+        const limpio = limpiarTelReset(tel);
+        const box = document.getElementById('resultadoReseteo');
+        if (limpio.length < 7) { box.innerHTML = '<p style="color:#ff6b7a;margin-top:10px;">Escribe el número del cliente (mínimo 7 dígitos).</p>'; return; }
+        box.innerHTML = '<p style="color:#9aadb8;margin-top:10px;">Buscando...</p>';
+        db.ref('viajes').once('value').then(function(snap){
+            const activos = ['pendiente', 'buscando', 'conductor_asignado', 'asignado', 'en_camino', 'llegando', 'en_curso'];
+            let encontrados = [];
+            snap.forEach(function(child){
+                const v = child.val() || {};
+                const telViaje = v.telefono || v.telefono_pasajero || v.pasajero_telefono || v.cliente_telefono || '';
+                if (activos.includes(v.estado) && telCoincide(telViaje, limpio)) {
+                    encontrados.push({ id: child.key, v: v });
+                }
+            });
+            if (!encontrados.length) {
+                box.innerHTML = '<div class="viaje-colgado">✅ No tiene ningún viaje activo / colgado.<br><small>Si igual le sale RECUPERANDO, dile que cierre y abra de nuevo la página. Si sigue, es su localStorage viejo: que le dé al botón "🔧 ¿Se quedó pegado? Reiniciar pantalla" en su pantalla.</small></div>';
+                return;
+            }
+            let html = '';
+            encontrados.forEach(function(item){
+                const v = item.v;
+                const fecha = v.fecha_texto || v.fecha || (v.timestamp ? new Date(Number(v.timestamp)).toLocaleString() : '');
+                const origen = v.origen || v.direccion_origen || v.punto_recogida || '—';
+                const destino = v.destino || v.direccion_destino || '—';
+                const cond = v.conductorNombre || v.conductor_nombre || v.conductorCel || 'Sin conductor aún';
+                html += '<div class="viaje-colgado"><b>Viaje colgado encontrado</b><br><small>ID: ' + item.id + ' | Estado: ' + v.estado + ' | ' + fecha + '</small><br>Cliente: ' + (v.pasajero_nombre || v.nombre || '—') + ' (' + (v.telefono || '—') + ')<br>De: ' + origen + ' → A: ' + destino + '<br>Conductor: ' + cond + '<br><button class="btn-mini-reset" onclick="resetearViajeColgado(\'' + item.id + '\',\'' + (v.conductorCel || '') + '\')">🆘 RESETEAR ESTE VIAJE</button></div>';
+            });
+            box.innerHTML = html;
+        });
+    }
+    function cargarViajesActivos() {
+        const box = document.getElementById('listaViajesActivos');
+        if (!box) return;
+        db.ref('viajes').orderByChild('estado').equalTo('pendiente').once('value').then(function(snap){
+            if (!snap.exists()) { box.innerHTML = '<p style="color:#28a745;margin-top:10px;">No hay viajes en pendiente ahora mismo.</p>'; return; }
+            let html = '<p style="color:#FFC107;margin-top:12px;font-weight:700;">Viajes en pendiente ahora mismo (para resetear rápido):</p>';
+            snap.forEach(function(child){
+                const v = child.val() || {};
+                html += '<div class="viaje-colgado"><small>ID: ' + child.key + '</small><br>' + (v.pasajero_nombre || '') + ' (' + (v.telefono || '') + ') — ' + (v.origen || '') + ' → ' + (v.destino || '') + '<br><button class="btn-mini-reset" onclick="resetearViajeColgado(\'' + child.key + '\',\'' + (v.conductorCel || '') + '\')">🆘 Resetear</button></div>';
+            });
+            box.innerHTML = html;
+        }).catch(function(){});
+    }
+    // Cargar la lista de pendientes cuando entras al admin
+    const _mostrarAdminOriginal = typeof mostrarAdmin === 'function' ? mostrarAdmin : null;
+
     // ---- LOGIN ADMIN ----
+
     function loginAdmin() {
         const user = (document.getElementById('adminUser').value || '').trim().toLowerCase();
         const pass = document.getElementById('adminPass').value || '';
@@ -770,6 +875,7 @@
     function mostrarAdmin() {
         document.getElementById('pantallaLogin').classList.add('oculto');
         document.getElementById('appAdmin').classList.add('visible');
+        try { cargarViajesActivos(); } catch(e){}
         const nom = sessionStorage.getItem('admin_nombre') || 'Admin';
         const el = document.getElementById('adminNombreTop');
         if (el) el.textContent = 'Hola, ' + nom;

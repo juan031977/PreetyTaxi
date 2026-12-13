@@ -66,6 +66,7 @@
         .btn-corte { background: var(--purple); color: #fff; width: 100%; padding: 16px; font-size: 15px; margin-bottom: 10px; }
         .btn-reporte { background: var(--cyan); color: #0b0b0b; width: 100%; padding: 16px; font-size: 15px; margin-bottom: 10px; }
         .btn-semana { background: #333; color: #fff; border: 1px solid var(--border); width: 100%; padding: 16px; font-size: 15px; margin-bottom: 10px; }
+        .btn-viajes-colgados { background: #e67e22; color: #fff; width: 100%; padding: 16px; font-size: 15px; margin-bottom: 10px; }
         .btn-active { background: var(--green); color: #fff; }
         .btn-block { background: var(--red); color: #fff; }
         .btn-reset { background: #0d6efd; color: #fff; }
@@ -84,7 +85,6 @@
             margin-bottom: 12px;
         }
 
-        /* ===== BOTONES DE FILTRO CON COLORES ===== */
         .filtros {
             display: flex;
             gap: 8px;
@@ -103,50 +103,14 @@
             opacity: 0.75;
         }
         .filtro-btn:active { transform: scale(0.96); }
-        
-        /* Todos - Blanco */
-        .filtro-btn[data-filtro="todos"] {
-            background: #ffffff;
-            color: #0b0b0b;
-            border-color: #ffffff;
-        }
-        .filtro-btn[data-filtro="todos"].activo {
-            opacity: 1;
-            box-shadow: 0 0 0 3px rgba(255,255,255,0.35);
-        }
-        
-        /* Pendientes - Amarillo */
-        .filtro-btn[data-filtro="pendiente"] {
-            background: #FFC107;
-            color: #0b0b0b;
-            border-color: #FFC107;
-        }
-        .filtro-btn[data-filtro="pendiente"].activo {
-            opacity: 1;
-            box-shadow: 0 0 0 3px rgba(255,193,7,0.4);
-        }
-        
-        /* Activos - Verde */
-        .filtro-btn[data-filtro="activo"] {
-            background: #28a745;
-            color: #ffffff;
-            border-color: #28a745;
-        }
-        .filtro-btn[data-filtro="activo"].activo {
-            opacity: 1;
-            box-shadow: 0 0 0 3px rgba(40,167,69,0.4);
-        }
-        
-        /* Bloqueados - Rojo */
-        .filtro-btn[data-filtro="bloqueado"] {
-            background: #dc3545;
-            color: #ffffff;
-            border-color: #dc3545;
-        }
-        .filtro-btn[data-filtro="bloqueado"].activo {
-            opacity: 1;
-            box-shadow: 0 0 0 3px rgba(220,53,69,0.4);
-        }
+        .filtro-btn[data-filtro="todos"] { background: #ffffff; color: #0b0b0b; border-color: #ffffff; }
+        .filtro-btn[data-filtro="todos"].activo { opacity: 1; box-shadow: 0 0 0 3px rgba(255,255,255,0.35); }
+        .filtro-btn[data-filtro="pendiente"] { background: #FFC107; color: #0b0b0b; border-color: #FFC107; }
+        .filtro-btn[data-filtro="pendiente"].activo { opacity: 1; box-shadow: 0 0 0 3px rgba(255,193,7,0.4); }
+        .filtro-btn[data-filtro="activo"] { background: #28a745; color: #ffffff; border-color: #28a745; }
+        .filtro-btn[data-filtro="activo"].activo { opacity: 1; box-shadow: 0 0 0 3px rgba(40,167,69,0.4); }
+        .filtro-btn[data-filtro="bloqueado"] { background: #dc3545; color: #ffffff; border-color: #dc3545; }
+        .filtro-btn[data-filtro="bloqueado"].activo { opacity: 1; box-shadow: 0 0 0 3px rgba(220,53,69,0.4); }
 
         #contadorResultados {
             font-size: 13px;
@@ -155,7 +119,6 @@
             text-align: center;
         }
 
-        /* ===== TABLA ESTILO BASE DE DATOS ===== */
         .table-wrap {
             background: var(--card);
             border: 1px solid var(--border);
@@ -195,24 +158,11 @@
             border-bottom: 1px solid var(--border);
             vertical-align: middle;
         }
-        tbody tr:hover {
-            background: rgba(46, 196, 230, 0.06);
-        }
-        tbody tr:last-child td {
-            border-bottom: none;
-        }
-        .nombre-cell {
-            font-weight: 700;
-            color: #fff;
-        }
-        .tel-cell {
-            color: var(--cyan);
-            font-weight: 600;
-        }
-        .email-cell {
-            color: var(--muted);
-            font-size: 12px;
-        }
+        tbody tr:hover { background: rgba(46, 196, 230, 0.06); }
+        tbody tr:last-child td { border-bottom: none; }
+        .nombre-cell { font-weight: 700; color: #fff; }
+        .tel-cell { color: var(--cyan); font-weight: 600; }
+        .email-cell { color: var(--muted); font-size: 12px; }
         .badge {
             font-size: 11px;
             font-weight: 800;
@@ -224,24 +174,11 @@
         .badge-activo { background: rgba(40,167,69,0.2); color: #28a745; }
         .badge-bloqueado { background: rgba(220,53,69,0.2); color: #dc3545; }
         .badge-pendiente { background: rgba(255,193,7,0.2); color: #ffc107; }
-        .deuda {
-            color: var(--yellow);
-            font-weight: 700;
-        }
-        .acciones-cell {
-            white-space: nowrap;
-        }
-        .fotos-ok {
-            font-size: 12px;
-            color: var(--muted);
-        }
-        .empty {
-            text-align: center;
-            color: var(--muted);
-            padding: 40px 10px;
-            font-size: 14px;
-        }
-        /* Modal */
+        .deuda { color: var(--yellow); font-weight: 700; }
+        .acciones-cell { white-space: nowrap; }
+        .fotos-ok { font-size: 12px; color: var(--muted); }
+        .empty { text-align: center; color: var(--muted); padding: 40px 10px; font-size: 14px; }
+
         .modal {
             display: none;
             position: fixed;
@@ -256,7 +193,7 @@
             background: #152028;
             width: 100%;
             max-width: 500px;
-            max-height: 80vh;
+            max-height: 82vh;
             border-radius: 20px 20px 0 0;
             padding: 20px;
             overflow-y: auto;
@@ -280,7 +217,7 @@
         }
         .comentario .stars { color: var(--yellow); font-weight: 800; }
         .comentario .fecha { font-size: 11px; color: var(--muted); }
-        /* LOGIN ADMIN */
+
         #pantallaLogin {
             position: fixed; inset: 0; z-index: 10000;
             background: #0b0b0b;
@@ -315,7 +252,6 @@
             padding: 10px; border-radius: 10px; font-size: 13px; font-weight: 700;
             width: 100%; margin-top: 8px; cursor: pointer;
         }
-        /* Modal de fotos */
         .foto-controls {
             background: #0d1418;
             border-radius: 12px;
@@ -350,11 +286,13 @@
         <p id="loginError" style="color:#dc3545; margin-top:12px; font-size:13px; display:none;"></p>
     </div>
 </div>
+
 <div id="appAdmin">
     <div class="top">
         <h1>🚕 Admin Click & Go</h1>
         <div id="adminNombreTop" style="font-size:13px;color:#9aadb8;margin-bottom:8px;"></div>
         <div id="estadoSistema">Verificando estado del sistema...</div>
+        <button class="btn btn-viajes-colgados" onclick="abrirModalViajesActivos()">🚨 VIAJES COLGADOS / ACTIVOS</button>
         <button class="btn btn-corte" onclick="corteDiario()">🌙 BLOQUEO GENERAL (Forzar Cuota B/. 2.00)</button>
         <button class="btn btn-reporte" onclick="window.open('admin_reporte_diario.html', '_blank')">📊 REPORTE DIARIO</button>
         <button class="btn btn-semana" onclick="cierreSemanal()">🔄 RESETEO TOTAL (Borrar Deudas y Viajes)</button>
@@ -389,9 +327,16 @@
                         <th>Acciones</th>
                     </tr>
                 </thead>
-                <tbody id="lista-conductores">
-                    </tbody>
+                <tbody id="lista-conductores"></tbody>
             </table>
+        </div>
+    </div>
+
+    <div id="modalViajesActivos" class="modal" onclick="if(event.target===this)cerrarModalViajesActivos()">
+        <div class="modal-sheet">
+            <button class="close-btn" onclick="cerrarModalViajesActivos()">&times;</button>
+            <h3>🚨 Viajes Colgados / Activos</h3>
+            <div id="lista-viajes-activos">Cargando...</div>
         </div>
     </div>
 
@@ -410,6 +355,7 @@
             <div id="contenidoFotos"></div>
         </div>
     </div>
+</div>
 
 <script>
     const firebaseConfig = {
@@ -505,7 +451,6 @@
                     btnEstado = `<button class="btn btn-active" onclick="cambiarEstado('${cel}','activo')">✅ ACTIVAR</button>`;
                 }
 
-                // SI DEBE ALGO, SE PONE ROJO EN LA TABLA
                 let htmlDeuda = `B/. ${parseFloat(d.deuda || 0).toFixed(2)}`;
                 if(parseFloat(d.deuda || 0) > 0) {
                     htmlDeuda = `<span style="color:#dc3545;font-weight:bold;">${htmlDeuda}</span>`;
@@ -538,6 +483,92 @@
             });
             
             aplicarFiltros();
+        });
+    }
+
+    function abrirModalViajesActivos() {
+        const modal = document.getElementById('modalViajesActivos');
+        modal.classList.add('open');
+        modal.style.display = 'flex';
+        cargarViajesActivos();
+    }
+
+    function cerrarModalViajesActivos() {
+        const modal = document.getElementById('modalViajesActivos');
+        modal.classList.remove('open');
+        modal.style.display = 'none';
+    }
+
+    function cargarViajesActivos() {
+        const cont = document.getElementById('lista-viajes-activos');
+        cont.innerHTML = '<div class="empty">Consultando viajes...</div>';
+        const estadosAbiertos = ['pendiente', 'conductor_asignado', 'conductor_llego', 'viaje_iniciado'];
+
+        db.ref('viajes').once('value').then(snap => {
+            if (!snap.exists()) {
+                cont.innerHTML = '<div class="empty">No hay viajes registrados.</div>';
+                return;
+            }
+            const items = [];
+            snap.forEach(ch => {
+                const v = ch.val() || {};
+                if (estadosAbiertos.includes(v.estado)) {
+                    items.push({ id: ch.key, ...v });
+                }
+            });
+
+            if (!items.length) {
+                cont.innerHTML = '<div class="empty">✅ No hay viajes colgados ni abiertos en este momento.</div>';
+                return;
+            }
+
+            items.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+            cont.innerHTML = items.map(v => {
+                const fechaTxt = v.timestamp ? new Date(Number(v.timestamp)).toLocaleTimeString() : '—';
+                const celLimpio = String(v.telefono || '').replace(/\D/g, '');
+                const waNum = celLimpio.length === 8 ? '507' + celLimpio : celLimpio;
+                const choferTxt = v.conductorNombre ? `${v.conductorNombre} (${v.conductorCel || ''})` : 'Sin asignar';
+
+                return `
+                <div class="comentario">
+                    <div><strong>${v.pasajero_nombre || 'Pasajero'}</strong> · <span style="color:var(--cyan);">${v.telefono || 'Sin tel'}</span></div>
+                    <div style="font-size:12px; color:var(--muted); margin:4px 0; line-height:1.45;">
+                        Estado: <strong style="color:var(--yellow);">${v.estado}</strong> · Hora: ${fechaTxt}<br>
+                        Ruta: ${v.origen || '—'} → ${v.destino || '—'} (${v.precio || 'B/. 0.00'})<br>
+                        Conductor: ${choferTxt}
+                    </div>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+                        <button class="btn btn-block" onclick="liberarViajeColgado('${v.id}')">🔓 Liberar / Cancelar</button>
+                        ${waNum ? `<button class="btn btn-active" onclick="window.open('https://wa.me/${waNum}','_blank')">💬 WhatsApp</button>` : ''}
+                        <button class="btn btn-danger" onclick="borrarViajeRegistro('${v.id}')">🗑️</button>
+                    </div>
+                </div>`;
+            }).join('');
+        }).catch(err => {
+            cont.innerHTML = '<div class="empty">Error al cargar: ' + (err.message || '') + '</div>';
+        });
+    }
+
+    function liberarViajeColgado(id) {
+        if (!confirm('¿Liberar y cancelar este viaje para destrabar al cliente?')) return;
+        db.ref('viajes/' + id).update({
+            estado: 'cancelado',
+            conductorCel: null,
+            conductorNombre: null,
+            conductorVehiculo: null,
+            conductorColor: null,
+            conductorPlaca: null,
+            tiempoAsignacion: null
+        }).then(() => {
+            cargarViajesActivos();
+        });
+    }
+
+    function borrarViajeRegistro(id) {
+        if (!confirm('¿Eliminar este registro de viaje de la base de datos?')) return;
+        db.ref('viajes/' + id).remove().then(() => {
+            cargarViajesActivos();
         });
     }
 
@@ -665,13 +696,12 @@
         db.ref('conductores/' + cel).update({ estado: nuevoEstado });
     }
 
-    // EL BOTÓN MÁGICO PARA REGISTRAR EL PAGO DEL CONDUCTOR (Borrón y cuenta nueva)
     function pagarDeuda(cel) {
         const hoy = obtenerFechaPanama();
         db.ref('conductores/' + cel).update({ 
             deuda: 0, 
             estado: 'activo',
-            ultimoDiaCobro: hoy // Le registra que YA pagó hoy, para que su panel no lo bloquee.
+            ultimoDiaCobro: hoy
         });
     }
 
@@ -681,7 +711,6 @@
         }
     }
 
-    // Botón manual de emergencia (Por si falla el reloj automático del chofer)
     function corteDiario() {
         if (!confirm('¿Forzar bloqueo masivo a B/. 2.00? (Nota: Su celular lo hace automático a la medianoche)')) return;
         
@@ -689,10 +718,9 @@
             let updates = {};
             snap.forEach(c => {
                 if (c.val().estado !== 'pendiente') {
-                    // Ya NO suma 1.00 sobre la deuda vieja, simplemente los estanca a B/. 2.00
                     updates[c.key + '/estado'] = 'bloqueado';
                     updates[c.key + '/deuda'] = 2.00;
-                    updates[c.key + '/enServicio'] = false; // Los desconecta del radar
+                    updates[c.key + '/enServicio'] = false;
                 }
             });
             db.ref('conductores').update(updates).then(() => {
@@ -701,7 +729,6 @@
         });
     }
 
-    // Reseteo total para casos de pánico
     function cierreSemanal() {
         if (!confirm('¿Reseteo TOTAL? Se borrarán todos los viajes viejos y se perdonarán las deudas a B/. 0.00')) return;
         db.ref('viajes').remove();
@@ -717,7 +744,6 @@
         });
     }
 
-    // ---- LOGIN ADMIN ----
     function loginAdmin() {
         const user = (document.getElementById('adminUser').value || '').trim().toLowerCase();
         const pass = document.getElementById('adminPass').value || '';

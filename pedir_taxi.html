@@ -336,6 +336,8 @@
         localStorage.removeItem('viajeActivoID');
     }
 
+    // Rescate local: ahora SÍ cancela el viaje en Firebase y libera al conductor.
+    // Antes solo borraba localStorage y al recargar el viaje volvía a aparecer como RECUPERANDO.
     function rescatarPedidoColgado() {
         if (relojPasajeroInterval) clearInterval(relojPasajeroInterval);
         cerrarBanners();
@@ -343,9 +345,31 @@
         const idActual = viajeID || localStorage.getItem(obtenerClaveViaje(telActual)) || localStorage.getItem('viajeActivoID');
         if (idActual) {
             db.ref('viajes/' + idActual).off();
+            // Cancelar en Firebase para que no se recupere de nuevo al recargar
+            db.ref('viajes/' + idActual).once('value').then(function(snap){
+                const v = snap.val() || {};
+                const updates = { estado: 'cancelado', motivo_cancelacion: 'rescate_cliente', reseteado_en: Date.now() };
+                db.ref('viajes/' + idActual).update(updates);
+                const celCond = v.conductorCel || v.telefono_conductor || v.conductor_telefono;
+                if (celCond) {
+                    const celLimpio = String(celCond).replace(/\D/g, '');
+                    if (celLimpio) db.ref('conductores/' + celLimpio).update({ enServicio: false, viajeActivo: null, viaje_actual: null });
+                }
+            }).catch(function(){});
         }
         limpiarViajeLocal(telActual);
         resetFormularioUI();
+    }
+
+    // Lo llama el listener cuando el admin resetea el viaje desde el panel
+    function aplicarReseteoAdmin(mensaje) {
+        if (relojPasajeroInterval) clearInterval(relojPasajeroInterval);
+        cerrarBanners();
+        const telActual = document.getElementById('telefono')?.value || localStorage.getItem('userCel') || '';
+        if (viajeID) { try { db.ref('viajes/' + viajeID).off(); } catch(e){} }
+        limpiarViajeLocal(telActual);
+        resetFormularioUI();
+        alert(mensaje || 'El admin reseteó tu viaje colgado. Ya puedes pedir otro taxi.');
     }
 
     function verificarViajeRecuperado(idCandidato, telActual) {
@@ -356,7 +380,24 @@
             const ts = v && (v.timestamp || v.tiempoAsignacion || Number(idCandidato));
             const expirado = ts ? (Date.now() - Number(ts) > dosHorasMs) : false;
 
-            if (!v || ['cancelado', 'completado'].includes(v.estado) || expirado) {
+            // Estados que ya terminaron o que el admin reseteó: no recuperar, limpiar y avisar
+            if (!v || ['cancelado', 'cancelado_por_admin', 'reseteado_admin', 'completado', 'finalizado'].includes(v.estado)) {
+                if (v && ['cancelado_por_admin', 'reseteado_admin'].includes(v.estado)) {
+                    aplicarReseteoAdmin('El admin reseteó tu viaje colgado. Ya puedes pedir otro taxi.');
+                } else {
+                    limpiarViajeLocal(telActual);
+                    resetFormularioUI();
+                }
+                return;
+            }
+            if (expirado) {
+                // Viaje viejo colgado (+2h): cancelarlo en Firebase para que no vuelva a recuperarse
+                db.ref('viajes/' + idCandidato).update({ estado: 'cancelado', motivo_cancelacion: 'expirado_2h', reseteado_en: Date.now() });
+                const celCondExp = v.conductorCel || v.telefono_conductor || v.conductor_telefono;
+                if (celCondExp) {
+                    const cl = String(celCondExp).replace(/\D/g, '');
+                    if (cl) db.ref('conductores/' + cl).update({ enServicio: false, viajeActivo: null, viaje_actual: null });
+                }
                 limpiarViajeLocal(telActual);
                 resetFormularioUI();
                 return;
@@ -375,6 +416,15 @@
             document.getElementById('btn-solicitar').disabled = true;
             document.getElementById('btn-solicitar').innerText = "RECUPERANDO VIAJE...";
             escucharEstadoViaje(viajeID);
+            // Seguridad: si en 10s Firebase no responde ningún estado, no dejar el botón pegado
+            setTimeout(function(){
+                const btn = document.getElementById('btn-solicitar');
+                if (btn && btn.innerText === "RECUPERANDO VIAJE...") {
+                    btn.disabled = false;
+                    btn.innerText = "SOLICITAR TAXI";
+                    document.getElementById('estado-viaje-container').innerHTML = '<div style="text-align:center;color:#ffc107;font-weight:bold;margin-top:15px;">No pudimos recuperar tu viaje. Intenta de nuevo o llama a soporte.</div><button type="button" class="btn-rescate" onclick="rescatarPedidoColgado()">🔧 Reiniciar pantalla</button>';
+                }
+            }, 10000);
         }).catch(() => {
             limpiarViajeLocal(telActual);
             resetFormularioUI();
@@ -887,6 +937,20 @@
                 db.ref('viajes/' + id).off();
                 return;
             }
+            // Si el admin lo reseteó mientras el cliente tenía la pantalla abierta
+            if (viaje.estado === 'cancelado_por_admin' || viaje.estado === 'reseteado_admin') {
+                db.ref('viajes/' + id).off();
+                aplicarReseteoAdmin('El admin reseteó tu viaje colgado. Ya puedes pedir otro taxi.');
+                return;
+            }
+            if (viaje.estado === 'cancelado') {
+                db.ref('viajes/' + id).off();
+                limpiarViajeLocal(document.getElementById('telefono')?.value || localStorage.getItem('userCel') || '');
+                resetFormularioUI();
+                return;
+            }
+            // NO interceptar 'completado' / 'finalizado' aquí: más abajo está el código
+            // que abre el modal de estrellas. Si lo limpiábamos aquí, nunca salían las estrellas.
             if (viaje.estado === 'pendiente') {
                 document.getElementById('btn-solicitar').disabled = true;
                 document.getElementById('btn-solicitar').innerText = "BUSCANDO TAXI...";

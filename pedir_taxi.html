@@ -30,6 +30,7 @@
         .card-conductor p { margin: 5px 0; font-size: 15px; }
         .btn-whatsapp { display: block; background: #25D366; color: white; padding: 12px; border-radius: 10px; font-weight: bold; margin: 10px auto 0 auto; width: 85%; box-sizing: border-box; border: none; cursor: pointer; }
         .btn-cancelar-viaje { background: #dc3545; color: white; width: 85%; padding: 12px; border: none; border-radius: 10px; font-weight: bold; margin-top: 10px; cursor: pointer; display: block; margin-left: auto; margin-right: auto;}
+        .btn-rescate { background: transparent; color: #9aadb8; border: 1px solid #2a3a45; width: 100%; padding: 10px; border-radius: 10px; font-size: 12px; margin-top: 10px; cursor: pointer; }
         .notificacion-llegada { position: fixed; top: 20px; right: 20px; background: #28a745; color: white; padding: 20px; border-radius: 12px; z-index: 10000; box-shadow: 0 4px 12px rgba(0,0,0,0.3); animation: slideIn 0.3s; max-width: 300px; }
         .toggle-modos { display: flex; gap: 10px; margin-top: 15px; margin-bottom: 15px; }
         .btn-modo { flex: 1; background: #333; color: white; border: 1px solid #555; padding: 12px; border-radius: 10px; font-weight: bold; cursor: pointer; }
@@ -39,7 +40,7 @@
         .cat-interna-btn { background: #222; color: #fff; border: 1px solid #444; padding: 10px; border-radius: 8px; font-size: 12px; font-weight: bold; cursor: pointer; text-align: center; margin: 5px; flex: 1; }
         .cat-interna-btn.active { background: var(--cyan); color: #0b0b0b; border-color: var(--cyan); }
         .subcat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; max-height: 300px; overflow-y: auto; }
-        .btn-subcat { background: #1a1a; color: var(--gold); border: 1px solid #333; padding: 8px; border-radius: 6px; font-size: 11px; cursor: pointer; text-align: left; }
+        .btn-subcat { background: #1a1a1a; color: var(--gold); border: 1px solid #333; padding: 8px; border-radius: 6px; font-size: 11px; cursor: pointer; text-align: left; }
         .btn-subcat.active { background: var(--cyan); color: #0b0b0b; border-color: var(--cyan); font-weight: bold; }
         .seccion-interna { background: #151515; padding: 15px; border-radius: 12px; margin-top: 15px; border: 1px solid #333; }
         #origen-seccion { background: #0d1f24; border-color: #2EC4E6; }
@@ -255,7 +256,6 @@
                 <div class="banner-dots-pro" id="banner-dots"></div>
             </div>
         </div>
-
     </div>
 </div>
 
@@ -283,11 +283,11 @@
         <h2 style="color:var(--gold); margin-top:0;">¡Llegaste a tu destino!</h2>
         <p>¿Qué tal fue tu viaje con <strong id="nombre-conductor-cal">el conductor</strong>?</p>
         <div class="estrellas" id="estrellas-cliente">
-            <span onclick="marcarEstrellas(5, 'cliente')">★</span>
-            <span onclick="marcarEstrellas(4, 'cliente')">★</span>
-            <span onclick="marcarEstrellas(3, 'cliente')">★</span>
-            <span onclick="marcarEstrellas(2, 'cliente')">★</span>
-            <span onclick="marcarEstrellas(1, 'cliente')">★</span>
+            <span onclick="marcarEstrellas(5, 'cliente', this)">★</span>
+            <span onclick="marcarEstrellas(4, 'cliente', this)">★</span>
+            <span onclick="marcarEstrellas(3, 'cliente', this)">★</span>
+            <span onclick="marcarEstrellas(2, 'cliente', this)">★</span>
+            <span onclick="marcarEstrellas(1, 'cliente', this)">★</span>
         </div>
         <p id="texto-estrellas-cliente" style="font-size: 14px; color: #aaa; margin-bottom: 5px;">Selecciona una calificación</p>
         <textarea id="comentario-cliente" class="reporte-input" placeholder="Escribe un comentario opcional sobre el conductor..."></textarea>
@@ -321,29 +321,75 @@
     const PRECIOS_PH = { 'PH La Riviera Colonial': 1.75, 'Brisas del Pacífico': 1.75, 'PH Brisas Point': 1.75, 'PH Brisas Heights': 1.75, 'PH Golf Gardens': 2.50, 'Club De Golf': 2.50, 'PH Alpes': 2.50, 'PH Everest': 2.50, 'PH Bejin': 2.50, 'PH Olimpus': 2.50, 'PH Mont Blanc': 2.50, 'PH Sierra Nevada': 2.50, 'PH Aventura': 3.00, 'PH Vallarta': 3.00, 'PH Noura': 3.00, 'PH Cavana': 3.00, 'Parque Rash': 3.00, 'PH Lagun': 1.50, 'PH Royal Village': 2.00, 'Oxford School': 3.00, 'Green City': 6.00, 'Golf Garden': 2.50, 'PH Ventura': 3.00, 'PH L La Montañesa': 2.50, 'Hacienda Golf': 1.50 };
     const PRECIOS_VILLAS = { 'Lomas del Golf (Garita)': 1.50, 'Lomas del Golf (Adentro)': 1.75, 'Villas del Golf (Garita)': 1.50, 'Villas del Golf (Adentro)': 1.75, 'Monticello 1 (Garita)': 1.50, 'Monticello 1 (Adentro)': 1.75, 'Monticello 2 (Garita)': 1.50, 'Monticello 2 (Adentro)': 1.75, 'Villa Lido (Garita)': 1.50, 'Villa Lido (Adentro)': 1.75, 'Villa Alta (Garita)': 1.50, 'Villa Alta (Adentro)': 1.75, 'Villa Tivoli (Garita)': 1.50, 'Villa Tivoli (Adentro)': 1.75, 'Villa Navona (Garita)': 1.50, 'Villa Navona (Adentro)': 1.75, 'Villa Tiber (Garita)': 1.50, 'Villa Tiber (Adentro)': 1.75 };
     const PRECIOS_ESCUELAS = { 'El IJA': 2.50, 'La Internacional': 2.50, 'Panamerican School': 2.50, 'Saint George': 1.75, 'SAP': 1.50, 'Smart Academy': 1.50, 'Preparatory High School': 1.50, 'AIP': 1.50, 'Oxford School': 3.00, 'Metropolitan School of Panama': 6.00 };
-    
-    const PRECIOS_OTROS_BASE = { 
-        'Cerro Viento Rural': 1.75, 
-        'Las Trancas': 1.50,
-        'Club de golf': 2.50
-    };
-    const PRECIOS_OTROS_INTERNAS = { 
-        'Cerro Viento Rural': 1.75, 
-        'Las Trancas': 1.50, 
-        'Club de golf': 2.50
-    };
-
+    const PRECIOS_OTROS_BASE = { 'Cerro Viento Rural': 1.75, 'Las Trancas': 1.50, 'Club de golf': 2.50 };
+    const PRECIOS_OTROS_INTERNAS = { 'Cerro Viento Rural': 1.75, 'Las Trancas': 1.50, 'Club de golf': 2.50 };
     const PRECIOS_MALL = { 'Super 99 Brisas del Golf': 1.50, 'Machetazo': 1.50, 'Riba Smith': 1.50, 'Super Xtra': 1.50, 'El Rey Brisas del Golf': 1.50, 'Brisas Capital': 1.50, 'Kennedy Golf Plaza': 1.50, 'Signature': 1.50, 'Premier Plaza': 1.50, 'Plaza Point': 1.50, 'Plaza Caja de Ahorro': 1.50, 'Brisas Mall': 1.50, 'Plaza Mcdonalds': 1.50, 'Paseo Drive': 2.50, 'Northside Galleries': 2.00, 'Yappy Park': 3.50 };
-    
+
+    function obtenerClaveViaje(tel) {
+        const limpio = String(tel || '').replace(/\D/g, '');
+        return limpio ? 'viajeActivo_' + limpio : 'viajeActivoID';
+    }
+
+    function limpiarViajeLocal(tel) {
+        const limpio = String(tel || '').replace(/\D/g, '');
+        if (limpio) localStorage.removeItem('viajeActivo_' + limpio);
+        localStorage.removeItem('viajeActivoID');
+    }
+
+    function rescatarPedidoColgado() {
+        if (relojPasajeroInterval) clearInterval(relojPasajeroInterval);
+        cerrarBanners();
+        const telActual = document.getElementById('telefono')?.value || localStorage.getItem('userCel') || '';
+        const idActual = viajeID || localStorage.getItem(obtenerClaveViaje(telActual)) || localStorage.getItem('viajeActivoID');
+        if (idActual) {
+            db.ref('viajes/' + idActual).off();
+        }
+        limpiarViajeLocal(telActual);
+        resetFormularioUI();
+    }
+
+    function verificarViajeRecuperado(idCandidato, telActual) {
+        if (!idCandidato) return;
+        db.ref('viajes/' + idCandidato).once('value').then(snap => {
+            const v = snap.val();
+            const dosHorasMs = 2 * 60 * 60 * 1000;
+            const ts = v && (v.timestamp || v.tiempoAsignacion || Number(idCandidato));
+            const expirado = ts ? (Date.now() - Number(ts) > dosHorasMs) : false;
+
+            if (!v || ['cancelado', 'completado'].includes(v.estado) || expirado) {
+                limpiarViajeLocal(telActual);
+                resetFormularioUI();
+                return;
+            }
+
+            const telLimpioActual = String(telActual || '').replace(/\D/g, '');
+            const telViaje = String(v.telefono || '').replace(/\D/g, '');
+            if (telLimpioActual && telViaje && telLimpioActual !== telViaje) {
+                limpiarViajeLocal(telActual);
+                resetFormularioUI();
+                return;
+            }
+
+            viajeID = idCandidato;
+            localStorage.setItem(obtenerClaveViaje(telActual || v.telefono), idCandidato);
+            document.getElementById('btn-solicitar').disabled = true;
+            document.getElementById('btn-solicitar').innerText = "RECUPERANDO VIAJE...";
+            escucharEstadoViaje(viajeID);
+        }).catch(() => {
+            limpiarViajeLocal(telActual);
+            resetFormularioUI();
+        });
+    }
+
     window.onload = function() {
         initMap(); 
         initAutocomplete();
         iniciarPreviewRotativo();
         const savedCel = localStorage.getItem('userCel');
         const savedName = localStorage.getItem('userName');
+        const telInput = document.getElementById('telefono');
+        const nomInput = document.getElementById('nombreUsuario');
         if (savedCel && savedName) {
-            const telInput = document.getElementById('telefono');
-            const nomInput = document.getElementById('nombreUsuario');
             if(telInput) { telInput.value = savedCel; telInput.readOnly = true; }
             if(nomInput) { nomInput.value = savedName; nomInput.readOnly = true; }
         }
@@ -365,20 +411,38 @@
 
         escucharConductoresDisponibles();
 
-        const viajeRecuperado = localStorage.getItem('viajeActivoID');
+        const telInicial = (telInput && telInput.value) || savedCel || '';
+        const idPorTel = localStorage.getItem(obtenerClaveViaje(telInicial));
+        const idGlobal = localStorage.getItem('viajeActivoID');
+        const viajeRecuperado = idPorTel || idGlobal;
+
         if (viajeRecuperado) {
-            viajeID = viajeRecuperado;
             document.getElementById('btn-solicitar').disabled = true;
-            document.getElementById('btn-solicitar').innerText = "RECUPERANDO VIAJE...";
-            escucharEstadoViaje(viajeID);
+            document.getElementById('btn-solicitar').innerText = "VERIFICANDO VIAJE...";
+            verificarViajeRecuperado(viajeRecuperado, telInicial);
+        }
+
+        if (telInput) {
+            telInput.addEventListener('input', () => {
+                const nuevoTel = telInput.value.replace(/\D/g, '');
+                if (!viajeID) {
+                    const idDelNuevo = localStorage.getItem(obtenerClaveViaje(nuevoTel));
+                    if (idDelNuevo) {
+                        verificarViajeRecuperado(idDelNuevo, nuevoTel);
+                    } else {
+                        resetFormularioUI();
+                    }
+                }
+            });
         }
     };
+
     function cambiarModo(modo) {
         modoActual = modo;
         document.getElementById('btn-externa').classList.toggle('active', modo === 'externa');
         document.getElementById('btn-interna').classList.toggle('active', modo === 'interna');
-        document.getElementById('panel-externo').style.display = modo === 'externa'? 'block' : 'none';
-        document.getElementById('panel-interno').style.display = modo === 'interna'? 'block' : 'none';
+        document.getElementById('panel-externo').style.display = modo === 'externa' ? 'block' : 'none';
+        document.getElementById('panel-interno').style.display = modo === 'interna' ? 'block' : 'none';
         document.getElementById('display-precio').innerText = "B/. 0.00";
         if(origenTipo) seleccionarOrigenTipo(origenTipo);
         if (modo === 'externa') {
@@ -388,12 +452,13 @@
             calcularInterna();
         }
     }
+
     function seleccionarOrigenTipo(tipo) {
         origenTipo = tipo;
         document.querySelectorAll('#origen-seccion .cat-interna-btn').forEach(b => b.classList.remove('active'));
         document.getElementById('origen-cat-' + tipo).classList.add('active');
         origenSeleccionado = null; origenPrecio = 0;
-        document.getElementById('origen-calle-input').style.display = tipo === 'calle'? 'block' : 'none';
+        document.getElementById('origen-calle-input').style.display = tipo === 'calle' ? 'block' : 'none';
         const generarBotones = (obj) => {
             let htmlTemp = '<div class="subcat-grid">';
             Object.keys(obj).forEach(nombre => {
@@ -418,6 +483,7 @@
         document.getElementById('origen-subcat-container').innerHTML = html; 
         actualizarRuta();
     }
+
     function seleccionarOrigenSubcat(btn, nombre, precio) { 
         origenSeleccionado = nombre; 
         origenPrecio = precio; 
@@ -425,12 +491,13 @@
         if(btn) btn.classList.add('active'); 
         actualizarRuta(); 
     }
+
     function seleccionarDestinoTipo(tipo) {
         destinoTipo = tipo;
         document.querySelectorAll('#destino-seccion .cat-interna-btn').forEach(b => b.classList.remove('active'));
         document.getElementById('dest-cat-' + tipo).classList.add('active');
         destinoSeleccionado = null; destinoPrecio = 0;
-        document.getElementById('destino-calle-input').style.display = tipo === 'calle'? 'block' : 'none';
+        document.getElementById('destino-calle-input').style.display = tipo === 'calle' ? 'block' : 'none';
         let html = '';
         if (tipo === 'mall') { html = '<div class="subcat-grid">'; Object.keys(PRECIOS_MALL).forEach(nombre => { html += `<button class="btn-subcat" onclick="seleccionarDestinoSubcat(this, '${nombre}', ${PRECIOS_MALL[nombre]})">${nombre}<br>B/. ${PRECIOS_MALL[nombre].toFixed(2)}</button>`; }); html += '</div>'; } 
         else if (tipo === 'ph') { html = '<div class="subcat-grid">'; Object.keys(PRECIOS_PH).forEach(nombre => { html += `<button class="btn-subcat" onclick="seleccionarDestinoSubcat(this, '${nombre}', ${PRECIOS_PH[nombre]})">${nombre}<br>B/. ${PRECIOS_PH[nombre].toFixed(2)}</button>`; }); html += '</div>'; } 
@@ -447,6 +514,7 @@
         document.getElementById('destino-subcat-container').innerHTML = html; 
         actualizarRuta();
     }
+
     function seleccionarDestinoSubcat(btn, nombre, precio) { 
         destinoSeleccionado = nombre; 
         destinoPrecio = precio; 
@@ -454,6 +522,7 @@
         if(btn) btn.classList.add('active'); 
         actualizarRuta(); 
     }
+
     function actualizarRuta() {
         if (modoActual === 'interna') {
             calcularInterna();
@@ -461,25 +530,26 @@
             calcularRuta();
         }
     }
+
     function calcularInterna() {
-        if (modoActual!== 'interna') return;
+        if (modoActual !== 'interna') return;
         let precio = 0; let origenCalle = null; let destinoCalle = null;
         if (origenTipo === 'calle') origenCalle = parseInt(document.getElementById('calle-origen').value);
         if (destinoTipo === 'calle') destinoCalle = parseInt(document.getElementById('calle-destino').value);
         const esOrigenEstacion = origenSeleccionado === 'Estación Brisas del Golf Línea 2';
         const esDestinoEstacion = destinoSeleccionado === 'Estación Brisas del Golf Línea 2';
         if (esOrigenEstacion || esDestinoEstacion) {
-            const otroPunto = esOrigenEstacion? destinoSeleccionado : origenSeleccionado;
+            const otroPunto = esOrigenEstacion ? destinoSeleccionado : origenSeleccionado;
             if (otroPunto === 'PH Ventura') precio = 3.00;
-            else if ((esOrigenEstacion && destinoTipo === 'calle') || (esDestinoEstacion && origenTipo === 'calle')) { const calle = esOrigenEstacion? destinoCalle : origenCalle; if (!isNaN(calle)) precio = calle <= 36? 1.50 : 1.75; } 
-            else if (otroPunto) precio = esOrigenEstacion? destinoPrecio : origenPrecio;
-        } else if (origenTipo === 'calle' && destinoTipo === 'calle') { if (!isNaN(origenCalle) &&!isNaN(destinoCalle)) { const calleMayor = Math.max(origenCalle, destinoCalle); precio = calleMayor <= 36? 1.50 : 1.75; } }
+            else if ((esOrigenEstacion && destinoTipo === 'calle') || (esDestinoEstacion && origenTipo === 'calle')) { const calle = esOrigenEstacion ? destinoCalle : origenCalle; if (!isNaN(calle)) precio = calle <= 36 ? 1.50 : 1.75; } 
+            else if (otroPunto) precio = esOrigenEstacion ? destinoPrecio : origenPrecio;
+        } else if (origenTipo === 'calle' && destinoTipo === 'calle') { if (!isNaN(origenCalle) && !isNaN(destinoCalle)) { const calleMayor = Math.max(origenCalle, destinoCalle); precio = calleMayor <= 36 ? 1.50 : 1.75; } }
         else if (origenTipo === 'calle' && destinoSeleccionado) precio = destinoPrecio;
         else if (destinoTipo === 'calle' && origenSeleccionado) precio = origenPrecio;
         else if (origenSeleccionado && destinoSeleccionado) precio = Math.max(origenPrecio, destinoPrecio);
         document.getElementById('display-precio').innerText = "B/. " + precio.toFixed(2);
     }
-    
+
     const BANNERS_PUBLICIDAD = [
         {
             id: 'salon',
@@ -503,6 +573,7 @@
     let bannerIndex = 0;
     let bannerInterval = null;
     let bannersActivos = false;
+
     function mostrarBanner(idx) {
         if (!BANNERS_PUBLICIDAD[idx]) return;
         const b = BANNERS_PUBLICIDAD[idx];
@@ -526,6 +597,7 @@
             dots.appendChild(dot);
         });
     }
+
     function iniciarBanners() {
         if (bannersActivos) return;
         bannersActivos = true;
@@ -538,28 +610,34 @@
             mostrarBanner(bannerIndex);
         }, 5000);
     }
+
     function cerrarBanners() {
         document.getElementById('banner-container').classList.remove('activo');
         document.getElementById('banner-preview').style.display = 'flex';
         bannersActivos = false;
         if (bannerInterval) clearInterval(bannerInterval);
     }
+
     function abrirModalPromo() {
         document.getElementById('modal-promo').classList.add('activo');
         document.body.style.overflow = 'hidden';
     }
+
     function cerrarModalPromo() {
         document.getElementById('modal-promo').classList.remove('activo');
         document.body.style.overflow = '';
     }
+
     function abrirWhatsApp() {
         const b = BANNERS_PUBLICIDAD[bannerIndex];
         if (b && b.whatsapp) window.open(b.whatsapp, '_blank');
     }
+
     function abrirInstagram() {
         const b = BANNERS_PUBLICIDAD[bannerIndex];
         if (b && b.instagram) window.open(b.instagram, '_blank');
     }
+
     function compartirPromo() {
         const b = BANNERS_PUBLICIDAD[bannerIndex];
         if (navigator.share) {
@@ -568,6 +646,7 @@
             alert('Copia: ' + (b.instagram || b.whatsapp));
         }
     }
+
     function iniciarPreviewRotativo() {
         mostrarBanner(0);
         setInterval(() => {
@@ -590,6 +669,7 @@
             } 
         });
     }
+
     function calcularRuta() {
         if (modoActual !== 'externa' || !destinoCoords) return;
         let origenTxtParaMapa = "";
@@ -613,7 +693,7 @@
                 const distanceKm = response.routes[0].legs[0].distance.value / 1000;
                 let precioBruto = 1.00 + (distanceKm * 0.50);
                 let opciones = [1.00, 1.25, 1.50, 2.00];
-                let precioFinal = opciones.reduce((prev, curr) => (Math.abs(curr - precioBruto) < Math.abs(prev - precioBruto)? curr : prev));
+                let precioFinal = opciones.reduce((prev, curr) => (Math.abs(curr - precioBruto) < Math.abs(prev - precioBruto) ? curr : prev));
                 if (precioBruto > 2.00) precioFinal = Math.ceil(precioBruto * 4) / 4;
                 document.getElementById('display-precio').innerText = "B/. " + precioFinal.toFixed(2);
             }
@@ -711,6 +791,7 @@
             ejecutarPedidoTaxi(origenFinal, destinoFinal, precio, nombrePasajeroActual, telefono);
         }).catch(() => alert("Error al verificar cuenta."));
     }
+
     function ejecutarPedidoTaxi(origenFinal, destinoFinal, precio, nombrePasajeroActual, telefono) {
         localStorage.setItem('telefono_pasajero', telefono); 
         localStorage.setItem('nombre_pasajero', nombrePasajeroActual); 
@@ -719,15 +800,17 @@
         btnSolicitar.innerText = "BUSCANDO TAXI..."; 
         iniciarBanners();
         viajeID = String(Date.now());
+        localStorage.setItem(obtenerClaveViaje(telefono), viajeID);
         localStorage.setItem('viajeActivoID', viajeID);
         document.getElementById('estado-viaje-container').innerHTML = `
             <div style="text-align:center; color:#ffc107; font-weight:bold; margin-top:20px; font-size:16px; animation: pulse 2s infinite;">⏳ Lanzando alerta a la flota...</div>
             <button class="btn-cancelar-viaje" onclick="cancelarViajeCliente('${viajeID}')" style="margin-top: 15px; width: 100%;">❌ Cancelar Búsqueda</button>
+            <button type="button" class="btn-rescate" onclick="rescatarPedidoColgado()">🔧 ¿Se quedó pegado? Reiniciar pantalla</button>
         `; 
         const crearViajeConFoto = (fotoUrl) => {
             if (fotoUrl) {
                 localStorage.setItem('foto_pasajero_' + telefono, fotoUrl);
-                localStorage.setItem('foto_pasajero', fotoUrl);
+                localStorage.setItem('foto_pasajero', url);
             } else {
                 localStorage.removeItem('foto_pasajero_' + telefono);
             }
@@ -740,6 +823,7 @@
                 timestamp: Number(viajeID), 
                 pasajero_nombre: nombrePasajeroActual,
                 telefono: telefono,
+                metodo_pago: document.getElementById('metodoPago')?.value || 'efectivo',
                 foto_pasajero: fotoUrl || null,
                 tipo_ruta: modoActual 
             }).then(() => { escucharEstadoViaje(viajeID); });
@@ -751,6 +835,7 @@
             crearViajeConFoto(localStorage.getItem('foto_pasajero_' + telefono) || '');
         }); 
     } 
+
     window.revertirViaje = function(id) {
         if (confirm("¿El conductor demoró mucho? Vamos a quitarle el viaje y a buscarte otro taxi cercano.")) {
             if (relojPasajeroInterval) clearInterval(relojPasajeroInterval);
@@ -767,9 +852,11 @@
             document.getElementById('estado-viaje-container').innerHTML = `
                 <div style="text-align:center; color:#ffc107; font-weight:bold; margin-top:20px; font-size:16px; animation: pulse 2s infinite;">⏳ Relanzando búsqueda a la flota...</div>
                 <button class="btn-cancelar-viaje" onclick="cancelarViajeCliente('${id}')" style="margin-top: 15px; width: 100%;">❌ Cancelar Búsqueda</button>
+                <button type="button" class="btn-rescate" onclick="rescatarPedidoColgado()">🔧 ¿Se quedó pegado? Reiniciar pantalla</button>
             `;
         }
     };
+
     window.rechazarConductorLocal = function(id) {
         if (relojPasajeroInterval) clearInterval(relojPasajeroInterval);
         db.ref('viajes/' + id).update({
@@ -786,14 +873,16 @@
         document.getElementById('estado-viaje-container').innerHTML = `
             <div style="text-align:center; color:#ffc107; font-weight:bold; margin-top:20px; font-size:16px; animation: pulse 2s infinite;">⏳ Relanzando búsqueda a la flota...</div>
             <button class="btn-cancelar-viaje" onclick="cancelarViajeCliente('${id}')" style="margin-top: 15px; width: 100%;">❌ Cancelar Búsqueda</button>
+            <button type="button" class="btn-rescate" onclick="rescatarPedidoColgado()">🔧 ¿Se quedó pegado? Reiniciar pantalla</button>
         `;
     };
+
     function escucharEstadoViaje(id) { 
         db.ref('viajes/' + id).on('value', (snapshot) => { 
             const viaje = snapshot.val(); 
             if (!viaje) {
                 if (relojPasajeroInterval) clearInterval(relojPasajeroInterval);
-                localStorage.removeItem('viajeActivoID');
+                limpiarViajeLocal(document.getElementById('telefono')?.value || localStorage.getItem('userCel') || '');
                 resetFormularioUI();
                 db.ref('viajes/' + id).off();
                 return;
@@ -804,6 +893,7 @@
                 document.getElementById('estado-viaje-container').innerHTML = `
                     <div style="text-align:center; color:#ffc107; font-weight:bold; margin-top:20px; font-size:16px; animation: pulse 2s infinite;">⏳ Lanzando alerta a la flota...</div>
                     <button class="btn-cancelar-viaje" onclick="cancelarViajeCliente('${id}')" style="margin-top: 15px; width: 100%;">❌ Cancelar Búsqueda</button>
+                    <button type="button" class="btn-rescate" onclick="rescatarPedidoColgado()">🔧 ¿Se quedó pegado? Reiniciar pantalla</button>
                 `;
             }
             if (viaje.estado === 'conductor_asignado') { 
@@ -916,66 +1006,77 @@
             if (viaje.estado === 'completado') { 
                 if (relojPasajeroInterval) clearInterval(relojPasajeroInterval);
                 cerrarBanners();
-                localStorage.removeItem('viajeActivoID');
+                limpiarViajeLocal(viaje.telefono || document.getElementById('telefono')?.value || localStorage.getItem('userCel') || '');
                 mostrarModalCalificacionConductor(viaje); 
                 db.ref('viajes/' + id).off(); 
             } 
             if (viaje.estado === 'cancelado') { 
                 if (relojPasajeroInterval) clearInterval(relojPasajeroInterval);
                 cerrarBanners();
+                limpiarViajeLocal(viaje.telefono || document.getElementById('telefono')?.value || localStorage.getItem('userCel') || '');
                 alert("El viaje ha sido cancelado."); 
                 resetFormularioUI(); 
                 db.ref('viajes/' + id).off(); 
             } 
         }); 
     } 
+
     function mostrarNotificacionLlegada(viaje) { 
         if (document.getElementById('notif-llegada')) return; 
         const html = `<div id="notif-llegada" class="notificacion-llegada"><h4 style="margin:0 0 10px;">🎉 ¡Tu conductor llegó!</h4><p style="margin:5px 0;">${viaje.conductorNombre} está en el punto de recogida</p><p style="margin:5px 0; font-size:14px;">${viaje.conductorVehiculo} ${viaje.conductorColor} - ${viaje.conductorPlaca}</p><button onclick="window.open('https://wa.me/${viaje.conductorCel}?text=Hola ${viaje.conductorNombre}, soy ${viaje.pasajero_nombre}, ya estoy saliendo', '_blank')" style="background:white; color:#28a745; padding:8px 16px; border-radius:6px; text-decoration:none; display:inline-block; margin-top:10px; font-weight:bold; cursor:pointer;">💬 WhatsApp</button></div>`; 
         document.body.insertAdjacentHTML('beforeend', html); 
         setTimeout(() => document.getElementById('notif-llegada')?.remove(), 15000); 
     } 
+
     function mostrarViajeFinalizado(viaje) { 
-        const html = `<div style="position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:white; padding:30px; border-radius:12px; z-index:10000; box-shadow:0 10px 40px rgba(0,0,0,0.3); text-align:center; max-width:400px;"><h3 style="color:#28a745; margin:0 0 15px;">Viaje Finalizado</h3><p style="color:#666;">Gracias por viajar con ClickGoTaxi</p><p style="font-size:24px; font-weight:bold; color:#333; margin:15px 0;">Total: B/. ${viaje.precio_numerico.toFixed(2)}</p><button onclick="location.reload()" style="background:#FFC107; color:#000; border:none; padding:12px 30px; border-radius:6px; cursor:pointer; font-weight:bold; margin-top:10px;">Nuevo Viaje</button></div>`; 
+        const total = Number(viaje.precio_numerico || 0).toFixed(2);
+        const html = `<div style="position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:white; padding:30px; border-radius:12px; z-index:10000; box-shadow:0 10px 40px rgba(0,0,0,0.3); text-align:center; max-width:400px;"><h3 style="color:#28a745; margin:0 0 15px;">Viaje Finalizado</h3><p style="color:#666;">Gracias por viajar con ClickGoTaxi</p><p style="font-size:24px; font-weight:bold; color:#333; margin:15px 0;">Total: B/. ${total}</p><button onclick="location.reload()" style="background:#FFC107; color:#000; border:none; padding:12px 30px; border-radius:6px; cursor:pointer; font-weight:bold; margin-top:10px;">Nuevo Viaje</button></div>`; 
         document.body.insertAdjacentHTML('beforeend', html); 
     } 
+
     function cancelarViajeCliente(id) { 
-        const idReal = id || viajeID || localStorage.getItem('viajeActivoID');
+        const telActual = document.getElementById('telefono')?.value || localStorage.getItem('userCel') || '';
+        const idReal = id || viajeID || localStorage.getItem(obtenerClaveViaje(telActual)) || localStorage.getItem('viajeActivoID');
         if (!idReal) {
+            limpiarViajeLocal(telActual);
             resetFormularioUI();
             return;
         }
         if (confirm("¿Estás seguro de que deseas cancelar este viaje?")) { 
             if (relojPasajeroInterval) clearInterval(relojPasajeroInterval);
             cerrarBanners();
-            localStorage.removeItem('viajeActivoID');
+            limpiarViajeLocal(telActual);
             db.ref('viajes/' + idReal).off(); 
             db.ref('viajes/' + idReal).update({ estado: 'cancelado' }).then(() => { resetFormularioUI(); }); 
         } 
     } 
+
     function resetFormularioUI() { 
         cerrarBanners();
-        localStorage.removeItem('viajeActivoID');
+        const telActual = document.getElementById('telefono')?.value || localStorage.getItem('userCel') || '';
+        limpiarViajeLocal(telActual);
         viajeID = null; 
         const btnSolicitar = document.getElementById('btn-solicitar'); 
-        
         btnSolicitar.disabled = false; 
         btnSolicitar.innerText = "SOLICITAR TAXI"; 
         document.getElementById('estado-viaje-container').innerHTML = ""; 
     } 
-    function marcarEstrellas(valor, tipo) {
+
+    function marcarEstrellas(valor, tipo, el) {
         calificacionSeleccionada = valor;
         const estrellas = document.querySelectorAll(`#estrellas-${tipo} span`);
         estrellas.forEach(e => e.classList.remove('seleccionada'));
-        event.target.classList.add('seleccionada');
+        if (el) el.classList.add('seleccionada');
         const textos = {1: "Muy Malo 😠", 2: "Malo 😕", 3: "Regular 😐", 4: "Bueno 🙂", 5: "Excelente 🤩"};
         document.getElementById(`texto-estrellas-${tipo}`).innerText = textos[valor];
     }
+
     function mostrarModalCalificacionConductor(viaje) {
         viajeCompletadoData = viaje;
         document.getElementById('nombre-conductor-cal').innerText = viaje.conductorNombre || 'el conductor';
         document.getElementById('modal-calificar').style.display = 'flex';
     }
+
     function enviarCalificacionConductor() {
         if (calificacionSeleccionada === 0) return alert("Por favor selecciona una estrella.");
         const comentario = (document.getElementById('comentario-cliente').value || '').trim() || "Sin comentario";
@@ -998,14 +1099,14 @@
                 fecha: Date.now(),
                 fecha_texto: new Date().toLocaleString()
             }).catch(function(e){ console.error('Error guardando calificacion', e); });
-        } else {
-            console.warn('No hay conductorCel para guardar calificacion');
         }
         document.getElementById('modal-calificar').style.display = 'none';
         mostrarViajeFinalizado(viajeCompletadoData);
     }
+
     function abrirSoporte() { document.getElementById('modal-soporte').style.display = 'flex'; }
     function cerrarSoporte() { document.getElementById('modal-soporte').style.display = 'none'; }
+
     function enviarQueja() {
         const texto = document.getElementById('texto-queja').value;
         if (!texto) return alert("Escribe un comentario.");

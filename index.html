@@ -11,6 +11,7 @@
 
     <!-- Firebase SDK (Versión 8.10.1) -->
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
 
     <style>
@@ -53,6 +54,9 @@
         .btn-gold { background: var(--yellow); color: #0b0b0b; box-shadow: 0 4px 12px rgba(255, 193, 7, 0.25); }
         .btn-outline { border: 2px solid var(--cyan); color: var(--cyan); }
         .btn:active { transform: scale(0.96); }
+        #bannerPromo{display:none;background:#0f1f0f;border:2px solid #28a745;border-radius:14px;padding:12px;margin-bottom:14px;font-size:14px;line-height:1.5;text-align:center}
+        #btnInstalar{display:none;width:100%;padding:16px;border:none;border-radius:14px;background:#28a745;color:#fff;font-weight:800;font-size:16px;cursor:pointer;margin-bottom:12px}
+        #pasosInstalar{display:none;background:#0d1418;border:1px solid #28a745;border-radius:12px;padding:12px;margin-bottom:12px;font-size:13px;line-height:1.7;text-align:left}
         .footer-text { font-size: 11px; color: #333; margin-top: 40px; letter-spacing: 1px; }
 
         /* ESTILO PARA TU IMAGEN PNG DESDE GITHUB */
@@ -117,6 +121,9 @@
     </h1>
     
     <p class="tagline">¡Tu transporte en Panamá!</p>
+    <div id="bannerPromo">🎁 <span id="textoPromo"></span></div>
+    <button id="btnInstalar" onclick="instalarApp()">📲 INSTALAR LA APLICACIÓN</button>
+    <div id="pasosInstalar"></div>
     
     <div class="role-selector">
         <button type="button" id="btn-pasajero" class="role-btn active" onclick="window.switchRole('pasajero')">PASAJERO</button>
@@ -150,6 +157,48 @@
     if (!firebase.apps.length) {
         firebase.initializeApp(firebaseConfig);
     }
+
+
+    // ===== 📲 INSTALAR LA APLICACIÓN - PWA, sin APK, sin permisos de seguridad =====
+    let promptInstalar = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault(); promptInstalar = e;
+      const b = document.getElementById('btnInstalar'); if (b) b.style.display = 'block';
+    });
+    window.addEventListener('appinstalled', () => {
+      promptInstalar = null;
+      const b = document.getElementById('btnInstalar'); if (b) b.style.display = 'none';
+    });
+    function instalarApp(){
+      if (promptInstalar) {
+        promptInstalar.prompt();
+        promptInstalar.userChoice.then(() => { promptInstalar = null; });
+        return;
+      }
+      const esIPhone = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+      const box = document.getElementById('pasosInstalar'); box.style.display = 'block';
+      if (esIPhone) {
+        box.innerHTML = '<b>📲 Para guardarla en tu iPhone (sin descargar nada raro):</b><br>1. Dale al botón Compartir abajo (cuadradito con flecha)<br>2. Dale a <b>Agregar a pantalla de inicio</b><br>3. Dale a Agregar<br>Listo, te queda el icono de Click & Go.';
+      } else {
+        box.innerHTML = '<b>📲 Para guardarla en tu Android (sin APK, sin permisos):</b><br>1. Dale a los <b>3 punticos</b> arriba a la derecha de Chrome<br>2. Dale a <b>Agregar a pantalla principal</b> o <b>Instalar app</b><br>3. Dale a Agregar / Instalar<br>Listo, te queda el icono de Click & Go. No te va a pedir ningún permiso de seguridad porque no es un APK.';
+      }
+    }
+    // Mostrar el botón siempre, aunque el aviso de Chrome tarde, si aún no está instalada
+    setTimeout(() => {
+      const yaApp = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+      if (!yaApp) { const b = document.getElementById('btnInstalar'); if (b) b.style.display = 'block'; }
+    }, 1500);
+    // ===== 🎁 PROMO - lee lo que prendes en admin -> promo_activa =====
+    try {
+      const dbPromo = firebase.database();
+      dbPromo.ref('promo_activa').on('value', (snap) => {
+        const p = snap.val(); const banner = document.getElementById('bannerPromo');
+        if (p && p.activa) {
+          banner.style.display = 'block';
+          document.getElementById('textoPromo').textContent = 'PROMO ACTIVA: ' + (p.tipo || '') + ' - ' + (p.mensaje || '') + ' - Descuento B/. ' + Number(p.descuento || 0).toFixed(2);
+        } else { banner.style.display = 'none'; }
+      });
+    } catch(e) {}
 
     window.switchRole = function(role) {
         const btnPasajero = document.getElementById('btn-pasajero');

@@ -451,7 +451,7 @@
                 const url = s.val() || '';
                 if (url) {
                     localStorage.setItem('foto_pasajero_' + cel, url);
-                    localStorage.setItem('foto_pasajero', url);
+                    localStorage.setItem('foto_pasajero', fotoUrl);
                 } else {
                     localStorage.removeItem('foto_pasajero_' + cel);
                     localStorage.removeItem('foto_pasajero');
@@ -803,7 +803,10 @@
         let origenFinal = ""; 
         const precio = document.getElementById('display-precio').innerText;
         const nombrePasajeroActual = document.getElementById('nombreUsuario').value || "Pasajero"; 
-        const telefono = document.getElementById('telefono').value.replace(/[^0-9]/g, '');
+        let telefono = document.getElementById('telefono').value.replace(/[^0-9]/g, '');
+        // Panamá: si escribió +50760001234, quedarnos con los últimos 8: 60001234
+        // Así coincide con como se guardó en registro (8 dígitos)
+        if (telefono.length > 8) telefono = telefono.slice(-8);
         if (origenTipo === 'calle') { 
             const calle = document.getElementById('calle-origen').value; 
             const zona = document.getElementById('zona-origen').value; 
@@ -838,6 +841,11 @@
             const est = (pas.estado || 'activo').toLowerCase();
             if (est === 'pendiente') return alert("⏳ Cuenta EN REVISIÓN. Espera aprobación del admin.");
             if (est === 'bloqueado') return alert("⛔ Cuenta bloqueada.");
+            // NUEVOS clientes quedan en 'aprobado' (verificación automática) y VIEJOS en 'activo'.
+            // Los dos pueden pedir. Si no es ninguno de esos, lo dejamos pasar igual para no bloquear.
+            if (est !== 'aprobado' && est !== 'activo' && est !== 'verificado') {
+                console.log('Estado pasajero no reconocido, se permite pedir:', est);
+            }
             ejecutarPedidoTaxi(origenFinal, destinoFinal, precio, nombrePasajeroActual, telefono);
         }).catch(() => alert("Error al verificar cuenta."));
     }
@@ -860,7 +868,7 @@
         const crearViajeConFoto = (fotoUrl) => {
             if (fotoUrl) {
                 localStorage.setItem('foto_pasajero_' + telefono, fotoUrl);
-                localStorage.setItem('foto_pasajero', url);
+                localStorage.setItem('foto_pasajero', fotoUrl);
             } else {
                 localStorage.removeItem('foto_pasajero_' + telefono);
             }

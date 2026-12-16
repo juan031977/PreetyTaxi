@@ -51,11 +51,13 @@
             1) Tu cara (perfil)<br>
             2) Tu cédula<br>
             3) Tú sosteniendo la cédula frente a ti<br>
-            Tu cuenta queda en <strong>revisión</strong> hasta que el admin apruebe.
+            Tu cuenta se <strong>verifica automática</strong> al enviar. Si tus datos y fotos están correctos, entras de una vez sin esperar al admin.
         </div>
 
         <p class="subtitulo">Tus datos</p>
         <input type="text" id="nom" placeholder="Nombre Completo (como en cédula)">
+        <input type="text" id="cedula" placeholder="Cédula: Ej. 8-123-456" autocapitalize="characters">
+        <div class="hint" style="text-align:left;">Formato Panamá: 8-123-456 / PE-123-456 / E-123-456</div>
         <input type="tel" id="tel" placeholder="Número Celular / WhatsApp">
         <input type="email" id="email" placeholder="Correo Electrónico">
         <input type="password" id="pass" placeholder="Crea tu Clave">
@@ -84,7 +86,7 @@
             <div class="hint">Selfie sosteniendo la cédula junto a tu cara. Debe verse tu rostro y el documento.</div>
         </div>
 
-        <button class="main" id="btnReg" onclick="registrar()">ENVIAR REGISTRO A REVISIÓN</button>
+        <button class="main" id="btnReg" onclick="registrar()">CREAR CUENTA Y ENTRAR</button>
         <p class="hint" style="margin-top:12px;">¿Ya tienes cuenta? <a href="login_pasajero.html" style="color:#2EC4E6;">Iniciar sesión</a></p>
     </div>
 
@@ -143,20 +145,52 @@
             ).then(s => s.ref.getDownloadURL());
         }
 
+        // --- VERIFICACIÓN AUTOMÁTICA ---
+        function normalizarCedula(v){
+            return (v||'').toUpperCase().replace(/\s+/g,'').replace(/\.+/g,'').trim();
+        }
+        function cedulaValidaPanama(c){
+            // Acepta: 8-123-456, 8-1234-5678, PE-123-456, E-123-456, N-123-456
+            return /^(\d{1,2}|PE|E|N|PI|AV)-\d{3,4}-\d{3,5}$/.test(c);
+        }
+        function telefonoValidoPanama(t){
+            // Panamá: 8 dígitos, empieza con 6 o 7
+            return /^[67]\d{7}$/.test(t);
+        }
+        function emailValido(e){
+            return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
+        }
+        function nombreValido(n){
+            // Mínimo nombre + apellido, solo letras y espacios
+            return /^[A-Za-zÁÉÍÓÚáéíóúÑñ ]{5,}$/.test(n) && n.trim().split(/\s+/).length >= 2;
+        }
+
         function registrar() {
             const n = (document.getElementById('nom').value || '').trim();
+            const cedRaw = document.getElementById('cedula').value || '';
+            const ced = normalizarCedula(cedRaw);
             const t = (document.getElementById('tel').value || '').replace(/\D/g, '');
             const p = document.getElementById('pass').value || '';
-            const e = (document.getElementById('email').value || '').trim();
+            const e = (document.getElementById('email').value || '').trim().toLowerCase();
             const fPerfil = document.getElementById('filePerfil').files[0];
             const fCedula = document.getElementById('fileCedula').files[0];
             const fSelfie = document.getElementById('fileSelfieCedula').files[0];
             const btn = document.getElementById('btnReg');
 
-            if (!n || !t || !p || !e) {
-                return alert("Completa nombre, celular, correo y clave.");
+            // --- 1. VERIFICACIÓN AUTOMÁTICA: DATOS ---
+            if (!nombreValido(n)) {
+                return alert("❌ Nombre inválido.\nEscribe tu nombre completo como aparece en la cédula (nombre + apellido).");
             }
-            if (t.length < 8) return alert("Número de celular inválido");
+            if (!cedulaValidaPanama(ced)) {
+                return alert("❌ Cédula inválida.\nUsa formato Panamá: Ej. 8-123-456");
+            }
+            if (!telefonoValidoPanama(t)) {
+                return alert("❌ Celular inválido.\nDebe ser de Panamá: 8 dígitos y empezar con 6 o 7. Ej. 60001234");
+            }
+            if (!emailValido(e)) {
+                return alert("❌ Correo inválido.\nRevisa tu correo, Ej. nombre@gmail.com");
+            }
+            if (p.length < 6) return alert("❌ La clave debe tener mínimo 6 caracteres.");
             if (!fPerfil) return alert("📷 Falta la foto de tu cara (perfil). Debe ser una foto real de ti.");
             if (!fCedula) return alert("📷 Falta la foto de tu cédula.");
             if (!fSelfie) return alert("📷 Falta la selfie sosteniendo la cédula frente a ti.");
@@ -167,49 +201,81 @@
             }
 
             btn.disabled = true;
-            btn.innerText = "Verificando...";
+            btn.innerText = "Verificando automáticamente...";
 
-            db.ref('pasajeros/' + t).once('value').then(snap => {
-                if (snap.exists()) {
-                    btn.disabled = false;
-                    btn.innerText = "ENVIAR REGISTRO A REVISIÓN";
-                    return alert("Ese número ya tiene cuenta. Inicia sesión o edita tus datos.");
+            // --- 2. VERIFICACIÓN AUTOMÁTICA: DUPLICADOS ---
+            // Revisa teléfono Y cédula, no solo teléfono
+            Promise.all([
+                db.ref('pasajeros/' + t).once('value'),
+                db.ref('indice_cedulas/' + ced.replace(/-/g,'_')).once('value')
+            ]).then(function(res){
+                var porTel = res[0], porCed = res[1];
+                if (porTel.exists()) {
+                    throw new Error('DUPLICADO_TEL');
                 }
-
+                if (porCed.exists()) {
+                    throw new Error('DUPLICADO_CEDULA');
+                }
                 btn.innerText = "Subiendo foto de perfil (1/3)...";
                 return subirFoto(t, 'perfil.jpg', fPerfil).then(urlPerfil => {
                     btn.innerText = "Subiendo cédula (2/3)...";
                     return subirFoto(t, 'cedula.jpg', fCedula).then(urlCedula => {
                         btn.innerText = "Subiendo selfie con cédula (3/3)...";
                         return subirFoto(t, 'selfie_cedula.jpg', fSelfie).then(urlSelfie => {
-                            btn.innerText = "Guardando registro...";
+                            btn.innerText = "Aprobando cuenta...";
+                            // --- 3. APROBACIÓN AUTOMÁTICA ---
+                            // Si llegó aquí, pasó: formato, duplicados y 3 fotos.
+                            // Ya NO queda en pendiente. Queda aprobado y puede entrar de una vez.
+                            const ahora = new Date().toISOString();
                             const base = {
                                 nombre: n,
+                                cedula: ced,
                                 celular: t,
                                 password: p,
                                 email: e,
                                 foto_pasajero: urlPerfil,
                                 foto_cedula: urlCedula,
                                 foto_selfie_cedula: urlSelfie,
-                                estado: 'pendiente',
-                                fecha_registro: new Date().toISOString(),
-                                metodo_registro: 'normal'
+                                estado: 'aprobado',
+                                auto_aprobado: true,
+                                verificacion: {
+                                    formato_cedula: 'ok',
+                                    formato_celular: 'ok',
+                                    formato_correo: 'ok',
+                                    fotos_completas: true,
+                                    duplicado: false,
+                                    metodo: 'automatica',
+                                    fecha: ahora
+                                },
+                                fecha_registro: ahora,
+                                fecha_aprobacion: ahora,
+                                metodo_registro: 'automatico'
                             };
-                            return db.ref('pasajeros/' + t).set(base);
+                            // Guarda pasajero + índice de cédula para que no se repita
+                            var updates = {};
+                            updates['pasajeros/' + t] = base;
+                            updates['indice_cedulas/' + ced.replace(/-/g,'_')] = { celular: t, nombre: n, fecha: ahora };
+                            return db.ref().update(updates);
                         });
                     });
-                }).then(() => {
-                    localStorage.removeItem('userCel');
-                    localStorage.removeItem('userName');
-                    localStorage.removeItem('telefono_pasajero');
-                    localStorage.removeItem('nombre_pasajero');
-                    localStorage.removeItem('foto_pasajero');
-                    alert("✅ Registro enviado a revisión.\n\nCuando el administrador verifique tus fotos y cédula, podrás iniciar sesión y pedir taxis.");
-                    window.location.href = "login_pasajero.html";
                 });
+            }).then(() => {
+                // Guarda sesión y entra directo, sin esperar al admin
+                localStorage.setItem('userCel', t);
+                localStorage.setItem('userName', n);
+                localStorage.setItem('telefono_pasajero', t);
+                localStorage.setItem('nombre_pasajero', n);
+                alert("✅ ¡Cuenta verificada automáticamente!\n\nBienvenido, " + n + ". Ya puedes pedir tu taxi.");
+                window.location.href = "pedir_taxi.html";
             }).catch(err => {
                 btn.disabled = false;
-                btn.innerText = "ENVIAR REGISTRO A REVISIÓN";
+                btn.innerText = "CREAR CUENTA Y ENTRAR";
+                if (err.message === 'DUPLICADO_TEL') {
+                    return alert("❌ Ese número ya tiene cuenta. Inicia sesión o edita tus datos.");
+                }
+                if (err.message === 'DUPLICADO_CEDULA') {
+                    return alert("❌ Esa cédula ya está registrada con otro número.\nSi es tu cédula, inicia sesión con tu número anterior o escribe a soporte.");
+                }
                 alert("Error: " + (err.message || "no se pudo registrar"));
             });
         }

@@ -22,7 +22,6 @@ button.main:disabled{background:#444;color:#888}
 .foto-block input[type="file"]{font-size:12px;color:#ccc;width:100%}
 .foto-ok{font-size:12px;color:#2ecc71;font-weight:700;display:none;margin-top:6px}
 .hint{font-size:11px;color:#6a7a85;margin-top:4px;line-height:1.3}
-.aviso{background:rgba(46,196,230,.12);border:1px solid rgba(46,196,230,.35);color:#fff;padding:10px 12px;border-radius:10px;font-size:12px;text-align:left;margin-bottom:12px;line-height:1.45}
 .sep{height:1px;background:#2a3a45;margin:14px 0}
 .subtitulo{font-size:13px;color:#9aadb8;margin:0 0 8px;text-align:left}
 #msg{display:none;background:#ff4444;color:#fff;padding:10px;border-radius:8px;font-size:13px;margin:10px 0;text-align:left}
@@ -33,7 +32,6 @@ button.main:disabled{background:#444;color:#888}
 <div class="box">
 <button class="btn-volver" onclick="window.history.back()">⬅ Volver</button>
 <h2>Crear Cuenta Pasajero 👤</h2>
-<div class="aviso">🛡 <b>Solo nombre y cédula.</b> Sin revisión, sin espera.<br>Sube tus fotos para que el conductor vea quién eres antes de aceptar tu viaje.</div>
 <div id="msg"></div>
 
 <p class="subtitulo">Tus datos</p>
@@ -43,7 +41,7 @@ button.main:disabled{background:#444;color:#888}
 <input type="password" id="pass" placeholder="Crea tu Clave (4 números mínimo)" autocomplete="new-password">
 
 <div class="sep"></div>
-<p class="subtitulo">📷 Fotos (se suben, pero NO bloquean el registro)</p>
+<p class="subtitulo">📷 Fotos obligatorias (las 3) - No verificamos si son reales, solo que las subas</p>
 
 <div class="foto-block selfie">
 <img id="prevPerfil" src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png" alt="Perfil">
@@ -142,12 +140,19 @@ function registrar(){
   if(t.length<8){ mostrarMsg('❌ Escribe tu celular (8 dígitos)'); return; }
   if(p.length<4){ mostrarMsg('❌ Crea una clave de mínimo 4 caracteres'); return; }
 
-  btn.disabled=true; btn.textContent='Creando cuenta...';
-  mostrarMsg('⏳ Creando tu cuenta, espera...', true);
-
   var fPerfil=document.getElementById('filePerfil').files[0]||null;
   var fCedula=document.getElementById('fileCedula').files[0]||null;
   var fSelfie=document.getElementById('fileSelfieCedula').files[0]||null;
+
+  // OBLIGATORIAS LAS 3 - se revisan ANTES de apagar el botón.
+  // Si falta 1, avisa pero el botón queda ACTIVO para que puedas subirla y darle de nuevo.
+  if(!fPerfil){ mostrarMsg('📷 Falta la foto 1: tu cara'); return; }
+  if(!fCedula){ mostrarMsg('📷 Falta la foto 2: tu cédula'); return; }
+  if(!fSelfie){ mostrarMsg('📷 Falta la foto 3: tú sosteniendo la cédula'); return; }
+
+  // Solo aquí, con TODO completo (datos + 3 fotos), se apaga el botón
+  btn.disabled=true; btn.textContent='Creando cuenta...';
+  mostrarMsg('⏳ Creando tu cuenta, espera...', true);
 
   db.ref('pasajeros/'+t).once('value').then(function(snap){
     if(snap.exists()){
@@ -155,12 +160,12 @@ function registrar(){
       mostrarMsg('⚠️ Ese número ya tiene cuenta. Ve a Iniciar sesión.');
       return null;
     }
-    btn.textContent='Subiendo fotos... (si subiste)';
+    btn.textContent='Subiendo fotos (1/3)...';
     // Sube lo que haya, lo que no haya queda en "" y NO bloquea
     return subirFoto(t,'perfil.jpg',fPerfil).then(function(urlPerfil){
-      btn.textContent='Subiendo cédula...';
+      btn.textContent='Subiendo cédula (2/3)...';
       return subirFoto(t,'cedula.jpg',fCedula).then(function(urlCedula){
-        btn.textContent='Subiendo selfie...';
+        btn.textContent='Subiendo selfie (3/3)...';
         return subirFoto(t,'selfie_cedula.jpg',fSelfie).then(function(urlSelfie){
           btn.textContent='Guardando...';
           var ahora=new Date().toISOString();

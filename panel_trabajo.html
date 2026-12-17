@@ -228,14 +228,19 @@
         if (!datos || !datos.telefono) { 
             mostrarFormulario(); 
         } else { 
-            document.getElementById('nombreConductor').textContent = datos.nombre; 
+            document.getElementById('nombreConductor').textContent = datos.nombre;
+            var pi=document.getElementById('pantallaInicio'); if(pi) pi.style.display='none'; 
             verificarReseteoDiario(datos.telefono); 
             cargarHistorial6Dias(datos.telefono);
-            // Limpia "fantasma": al abrir el panel empieza desconectado
+            // Restaurar como estaba: si estaba en servicio, sigue en servicio
+            var estabaEnServicio = false;
+            try{ estabaEnServicio = localStorage.getItem('en_servicio')==='true'; }catch(e){}
+            conductorConectado = estabaEnServicio;
             db.ref('conductores/' + datos.telefono).update({
-                enServicio: false,
+                enServicio: estabaEnServicio,
                 ultimaActividad: firebase.database.ServerValue.TIMESTAMP
             });
+            if (estabaEnServicio) setTimeout(function(){ iniciarHeartbeat(); }, 1500);
             escucharEstadoConductor(datos.telefono); 
             pedirPermisoNotificaciones(datos.telefono); 
             escucharAvisoGlobal();
@@ -337,6 +342,7 @@
                 return alert("⛔ Tu cuenta se encuentra en revisión o pendiente de activación por el administrador.");
             }
             const nuevoEstado = !conductorConectado;
+            try{localStorage.setItem('en_servicio', nuevoEstado?'true':'false');}catch(e){}
             const payload = {
                 enServicio: nuevoEstado,
                 ultimaActividad: firebase.database.ServerValue.TIMESTAMP
@@ -348,30 +354,25 @@
         }
 
         // Al abrir el panel: desconectar por defecto (evita fantasmas en la flota)
-        function forzarDesconexionInicial() {
-            if (!datos || !datos.telefono) return;
-            detenerHeartbeat();
-            db.ref('conductores/' + datos.telefono).update({
-                enServicio: false,
-                ultimaActividad: firebase.database.ServerValue.TIMESTAMP
-            });
-        }
+        function forzarDesconexionInicial() { /* ya no desconecta al abrir */ }
 
         // Si cierra la app / pestaña → fuera de servicio
         window.addEventListener('pagehide', function() {
-            if (datos && datos.telefono) {
-                detenerHeartbeat();
-                db.ref('conductores/' + datos.telefono).update({ enServicio: false });
-            }
+            // NO desconectar al cerrar con el circulo / apagar pantalla:
+            // el conductor sigue en servicio y el push le sigue llegando.
+            detenerHeartbeat();
         });
         document.addEventListener('visibilitychange', function() {
             if (document.visibilityState === 'hidden') return;
             // al volver visible, si estaba "conectado" renueva actividad
-            if (conductorConectado && datos && datos.telefono) {
+            var guardado=false; try{guardado=localStorage.getItem('en_servicio')==='true';}catch(e){}
+            if ((conductorConectado || guardado) && datos && datos.telefono) {
+                conductorConectado = true;
                 db.ref('conductores/' + datos.telefono).update({
                     enServicio: true,
                     ultimaActividad: firebase.database.ServerValue.TIMESTAMP
                 });
+                iniciarHeartbeat();
             }
         });
 

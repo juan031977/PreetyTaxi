@@ -248,7 +248,7 @@
                 return navigator.serviceWorker.register('/PreetyTaxi/sw.js').then(function(reg) {
                     const messaging = firebase.messaging();
                     try { messaging.useServiceWorker(reg); } catch(e) {}
-                    return messaging.getToken({ vapidKey: '[STRIPPED 87 bytes]' }).then(function(token) {
+                    return messaging.getToken({ vapidKey: 'BBUHPimNFxcFynE28L8yDonGLzDqi8P7x2L5sKlFPpqoId-_Lkl6WURXgPHH4lTTQVtlpa_WRNO9-Sq4SSxHFn0' }).then(function(token) {
                         if (token) db.ref('conductores/' + telefono + '/fcmToken').set(token);
                     });
                 });
@@ -750,7 +750,7 @@ function activarAvisosManual(){
     return navigator.serviceWorker.register('/PreetyTaxi/sw.js').then(function(reg){
       var messaging=firebase.messaging();
       try{messaging.useServiceWorker(reg);}catch(e){}
-      return messaging.getToken({vapidKey:'[STRIPPED 87 bytes]'}).then(function(token){
+      return messaging.getToken({vapidKey: 'BBUHPimNFxcFynE28L8yDonGLzDqi8P7x2L5sKlFPpqoId-_Lkl6WURXgPHH4lTTQVtlpa_WRNO9-Sq4SSxHFn0'}).then(function(token){
         if(!token){alert('Firebase no dio token');return;}
         return db.ref('conductores/'+tel+'/fcmToken').set(token).then(function(){
           alert('✅ TOKEN GUARDADO\nYa puedes cerrar la app y probar con pantalla apagada');

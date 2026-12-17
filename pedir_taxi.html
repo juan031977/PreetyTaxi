@@ -884,7 +884,11 @@
                 metodo_pago: document.getElementById('metodoPago')?.value || 'efectivo',
                 foto_pasajero: fotoUrl || null,
                 tipo_ruta: modoActual 
-            }).then(() => { escucharEstadoViaje(viajeID); });
+            }).then(() => {
+                escucharEstadoViaje(viajeID);
+                // CORREGIDO: encolar push para que la Cloud Function avise a los conductores aunque tengan pantalla apagada
+                mandarPushViaje(viajeID, { origen: origenFinal, destino: destinoFinal, precio: precio });
+            });
         };
         db.ref('pasajeros/' + telefono + '/foto_pasajero').once('value').then(s => {
             const url = s.val() || localStorage.getItem('foto_pasajero_' + telefono) || '';
@@ -906,7 +910,7 @@
                 conductorPlaca: null,
                 tiempoAsignacion: null,
                 conductorLlego: null
-            });
+            }).then(() => { mandarPushViaje(id, { origen: '', destino: '', precio: '' }); });
             document.getElementById('estado-viaje-container').innerHTML = `
                 <div style="text-align:center; color:#ffc107; font-weight:bold; margin-top:20px; font-size:16px; animation: pulse 2s infinite;">⏳ Relanzando búsqueda a la flota...</div>
                 <button class="btn-cancelar-viaje" onclick="cancelarViajeCliente('${id}')" style="margin-top: 15px; width: 100%;">❌ Cancelar Búsqueda</button>
@@ -1018,10 +1022,7 @@
                             ${viaje.metodo_pago ? `<p><strong>Pago:</strong> ${viaje.metodo_pago.toUpperCase()}</p>` : ''}
                             <div id="contenedor-reloj-pasajero" style="background: #111; padding: 10px; border-radius: 8px; margin: 15px 0; border: 1px solid #444;">
                                  <p style="color: #ffc107; font-weight: bold; margin: 0; font-size: 14px;" id="texto-reloj-pasajero">⏱ Calculando tiempo...</p>
-                                 <div id="opciones-demora" style="display:none; margin-top: 10px;">
-                                     <p style="color: #dc3545; font-size: 12px; margin-bottom: 8px;">El conductor ha excedido los 7 minutos.</p>
-                                     <button style="background: #ffc107; color: black; padding: 10px; border: none; border-radius: 5px; width: 100%; font-weight: bold; cursor: pointer;" onclick="revertirViaje('${id}')">🔄 BUSCAR OTRO TAXI</button>
-                                 </div>
+                                  <!-- Sin botón. A los 7 min el viaje vuelve SOLO al panel. -->
                             </div>
                             <button class="btn-whatsapp" onclick="event.stopPropagation(); window.open('https://wa.me/${numeroConductor}?text=Hola ${viaje.conductorNombre}, soy ${viaje.pasajero_nombre}', '_blank')">💬 Enviar WhatsApp</button>
                             <button class="btn-cancelar-viaje" onclick="cancelarViajeCliente('${id}')">❌ Cancelar Viaje</button>
@@ -1034,17 +1035,16 @@
                         let tiempoTranscurrido = ahora - viaje.tiempoAsignacion;
                         let tiempoRestante = limite - tiempoTranscurrido;
                         let elTextoReloj = document.getElementById('texto-reloj-pasajero');
-                        let elDivDemora = document.getElementById('opciones-demora');
-                        if (!elTextoReloj) return;
+                                                if (!elTextoReloj) return;
                         if (tiempoRestante > 0) {
                             let mins = Math.floor(tiempoRestante / 60000);
                             let secs = Math.floor((tiempoRestante % 60000) / 1000);
                             elTextoReloj.innerText = `⏱ Tiempo de llegada: ${mins}:${secs < 10 ? '0'+secs : secs}`;
                         } else {
-                            elTextoReloj.innerText = `🚨 Tiempo expirado (7 min)`;
-                            elTextoReloj.style.color = '#dc3545';
-                            if (elDivDemora) elDivDemora.style.display = 'block';
+                            elTextoReloj.innerText = `⏳ El conductor no llegó en 7 min. Buscando otro taxi automáticamente...`;
+                            elTextoReloj.style.color = '#ffc107';
                             clearInterval(relojPasajeroInterval);
+                            revertirViajeAutomatico(id);
                         }
                     }, 1000);
                 });
@@ -1106,7 +1106,39 @@
         document.body.insertAdjacentHTML('beforeend', html); 
     } 
 
-    function cancelarViajeCliente(id) { 
+    function revertirViajeAutomatico(id){
+            // AUTOMATICO a los 7 min: sin boton, sin confirm, sin que el pasajero toque nada.
+            var ref = db.ref('viajes/' + id);
+            return ref.once('value').then(function(snap){
+                var v = snap.val();
+                if(!v) return;
+                if(v.estado !== 'conductor_asignado' && v.estado !== 'aceptado') return;
+                if(v.tiempoAsignacion && (Date.now() - v.tiempoAsignacion) < (7*60*1000)) return;
+                if(v.devuelto_por_tiempo) return;
+                return ref.update({
+                    estado: 'pendiente',
+                    conductor: null, conductorNombre: null, conductorTelefono: null,
+                    conductorVehiculo: null, conductorColor: null, conductorPlaca: null,
+                    tiempoAsignacion: null, devuelto_por_tiempo: true, devuelto_en: Date.now(),
+                    intentos: (v.intentos || 0) + 1
+                });
+            });
+        }
+        // CORREGIDO: cuando se crea un viaje, escribe en /cola_push para que la Cloud Function mande el push.
+// El navegador NO puede mandar FCM solo: necesita la Cloud Function (functions/index.js aparte).
+        function mandarPushViaje(viajeId, viaje){
+            try {
+                var titulo = "🚕 ¡Nuevo viaje disponible!";
+                var cuerpo = "De " + (viaje.origen || viaje.desde || '') + " a " + (viaje.destino || viaje.hasta || '') + " - B/. " + (viaje.precio || viaje.tarifa || '');
+                return db.ref('cola_push/' + viajeId).set({
+                    viajeId: viajeId, title: titulo, body: cuerpo,
+                    origen: viaje.origen || viaje.desde || '', destino: viaje.destino || viaje.hasta || '',
+                    precio: viaje.precio || viaje.tarifa || '', url: "/PreetyTaxi/panel_trabajo.html",
+                    creado_en: Date.now(), enviado: false
+                });
+            } catch(e){ console.log('No se pudo encolar push:', e); return Promise.resolve(); }
+        }
+        function cancelarViajeCliente(id) { 
         const telActual = document.getElementById('telefono')?.value || localStorage.getItem('userCel') || '';
         const idReal = id || viajeID || localStorage.getItem(obtenerClaveViaje(telActual)) || localStorage.getItem('viajeActivoID');
         if (!idReal) {

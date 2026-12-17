@@ -737,5 +737,28 @@
             });
         }
     </script>
-<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/PreetyTaxi/sw.js').catch(function(e){});}</script></body>
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/PreetyTaxi/sw.js').catch(function(e){});}</script>
+<button id="btnAvisos" onclick="activarAvisosManual()" style="position:fixed;bottom:16px;right:16px;z-index:99999;background:#ff7a00;color:#fff;border:none;border-radius:999px;padding:14px 18px;font-weight:bold;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.35)">🔔 ACTIVAR AVISOS</button>
+<script>
+function activarAvisosManual(){
+  var datos=null; try{datos=JSON.parse(localStorage.getItem('datos_conductor')||'null');}catch(e){}
+  var tel=datos&&(datos.telefono||datos.celular);
+  if(!tel){alert('Primero entra como conductor y despues toca ACTIVAR AVISOS');return;}
+  if(!('Notification' in window)){alert('Este navegador no soporta notificaciones');return;}
+  Notification.requestPermission().then(function(perm){
+    if(perm!=='granted'){alert('Permiso NO dado: '+perm+'\nActivalo en los ajustes del sitio');return;}
+    return navigator.serviceWorker.register('/PreetyTaxi/sw.js').then(function(reg){
+      var messaging=firebase.messaging();
+      try{messaging.useServiceWorker(reg);}catch(e){}
+      return messaging.getToken({vapidKey:'[STRIPPED 87 bytes]'}).then(function(token){
+        if(!token){alert('Firebase no dio token');return;}
+        return db.ref('conductores/'+tel+'/fcmToken').set(token).then(function(){
+          alert('✅ TOKEN GUARDADO\nYa puedes cerrar la app y probar con pantalla apagada');
+        });
+      });
+    });
+  }).catch(function(err){alert('ERROR al activar avisos:\n'+(err&&err.message?err.message:err));});
+}
+</script>
+</body>
 </html>

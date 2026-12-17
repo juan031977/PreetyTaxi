@@ -98,7 +98,7 @@
             databaseURL: "https://preetytaxiapp-default-rtdb.firebaseio.com/",
             projectId: "preetytaxiapp",
             messagingSenderId: "1083536462057",
-            appId: "1:1083536462057:web:1a2b3c4d5e6f"
+            appId: "1:1083536462057:web:PON_AQUI_TU_APPID_REAL" // ⚠️ Pon el REAL de Firebase Console, el 1a2b3c era de ejemplo
         };
         if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
         const db = firebase.database();
@@ -241,17 +241,24 @@
             escucharAvisoGlobal();
         }
 
+        // CORREGIDO: registra el SW unificado + le dice a Firebase que use ESE SW + guarda token
         function pedirPermisoNotificaciones(telefono) {
-            if ('Notification' in window) {
-                Notification.requestPermission().then(perm => {
-                    if(perm === 'granted') {
-                        const messaging = firebase.messaging();
-                        messaging.getToken({ vapidKey: 'BBUHPimNFxcFynE28L8yDonGLzDqi8P7x2L5sKlFPpqoId-_Lkl6WURXgPHH4lTTQVtlpa_WRNO9-Sq4SSxHFn0' }).then(token => {
-                            if (token) db.ref('conductores/' + telefono + '/fcmToken').set(token);
-                        }).catch(err => console.log('Error FCM:', err));
-                    }
-                });
-            }
+            if (!('Notification' in window)) return;
+            if (!('serviceWorker' in navigator)) return;
+            Notification.requestPermission().then(function(perm) {
+                if (perm !== 'granted') return;
+                return navigator.serviceWorker.register('/PreetyTaxi/sw.js').then(function(reg) {
+                    const messaging = firebase.messaging();
+                    messaging.useServiceWorker(reg);
+                    return messaging.getToken({ vapidKey: 'BBUHPimNFxcFynE28L8yDonGLzDqi8P7x2L5sKlFPpqoId-_Lkl6WURXgPHH4lTTQVtlpa_WRNO9-Sq4SSxHFn0' }).then(function(token) {
+                        if (token) db.ref('conductores/' + telefono + '/fcmToken').set(token);
+                        console.log('FCM token guardado');
+                    });
+                }).catch(function(err){ console.log('Error FCM / SW:', err); });
+            });
+        }
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/PreetyTaxi/sw.js').catch(function(e){ console.log('SW no registrado:', e); });
         }
 
         function mostrarFormulario() { 

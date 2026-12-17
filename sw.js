@@ -1,9 +1,9 @@
 // ============================================
 // Click & Go Taxi - Service Worker unificado CORREGIDO
 // Cache PWA + FCM (segundo plano) + click notificacion
-// GUARDAR COMO: sw.js  (UN SOLO archivo, borra el firebase-messaging-sw.js viejo)
+// GUARDAR COMO: sw.js
 // ============================================
-const CACHE_NAME = "clickgotaxi-v11"; // Subelo a v12, v13... cada vez que cambies algo
+const CACHE_NAME = "clickgotaxi-v12";
 
 const urlsToCache = [
   "/PreetyTaxi/",
@@ -17,7 +17,6 @@ const urlsToCache = [
   "/PreetyTaxi/manifest.json",
   "/PreetyTaxi/icon-192.png",
   "/PreetyTaxi/icon-512.png"
-  // badge.png lo quite de aqui: si no existe, no rompe el SW. Si SI lo tienes, agregalo de nuevo.
 ];
 
 function noCachear(url) {
@@ -71,13 +70,11 @@ try {
   importScripts("https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js");
   importScripts("https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js");
   firebase.initializeApp({
-    apiKey: "AIzaSyD1c5lxn2ehGS_Wo5Htbkwi0gUcdpauiMg",
+    apiKey: "AIzaSyBgHRPE3VoJuRvSO-5NL2QXgDSgUY2eTHQ4",
     databaseURL: "https://preetytaxiapp-default-rtdb.firebaseio.com",
     projectId: "preetytaxiapp",
-    messagingSenderId: "1083536462057",
-    // ⚠️ CAMBIA ESTE AppId POR EL REAL de Firebase Console > Ajustes > Tus apps > App ID
-    // El que tenias "1a2b3c4d5e6f" era de ejemplo y por eso Firebase no te reconocia.
-    appId: "1:1083536462057:web:PON_AQUI_TU_APPID_REAL"
+    messagingSenderId: "862430101484",
+    appId: "1:862430101484:web:2f187541a0166274934ac9"
   });
   const messaging = firebase.messaging();
   messaging.onBackgroundMessage(function (payload) {

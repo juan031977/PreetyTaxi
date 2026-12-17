@@ -98,7 +98,7 @@
             databaseURL: "https://preetytaxiapp-default-rtdb.firebaseio.com/",
             projectId: "preetytaxiapp",
             messagingSenderId: "1083536462057",
-            appId: "1:1083536462057:web:PON_AQUI_TU_APPID_REAL" // ⚠️ Pon el REAL de Firebase Console, el 1a2b3c era de ejemplo
+            appId: "1:1083536462057:web:1a2b3c4d5e6f"
         };
         if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
         const db = firebase.database();
@@ -241,24 +241,17 @@
             escucharAvisoGlobal();
         }
 
-        // CORREGIDO: registra el SW unificado + le dice a Firebase que use ESE SW + guarda token
         function pedirPermisoNotificaciones(telefono) {
-            if (!('Notification' in window)) return;
-            if (!('serviceWorker' in navigator)) return;
-            Notification.requestPermission().then(function(perm) {
-                if (perm !== 'granted') return;
-                return navigator.serviceWorker.register('/PreetyTaxi/sw.js').then(function(reg) {
-                    const messaging = firebase.messaging();
-                    messaging.useServiceWorker(reg);
-                    return messaging.getToken({ vapidKey: 'BBUHPimNFxcFynE28L8yDonGLzDqi8P7x2L5sKlFPpqoId-_Lkl6WURXgPHH4lTTQVtlpa_WRNO9-Sq4SSxHFn0' }).then(function(token) {
-                        if (token) db.ref('conductores/' + telefono + '/fcmToken').set(token);
-                        console.log('FCM token guardado');
-                    });
-                }).catch(function(err){ console.log('Error FCM / SW:', err); });
-            });
-        }
-        if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('/PreetyTaxi/sw.js').catch(function(e){ console.log('SW no registrado:', e); });
+            if ('Notification' in window) {
+                Notification.requestPermission().then(perm => {
+                    if(perm === 'granted') {
+                        const messaging = firebase.messaging();
+                        messaging.getToken({ vapidKey: 'BBUHPimNFxcFynE28L8yDonGLzDqi8P7x2L5sKlFPpqoId-_Lkl6WURXgPHH4lTTQVtlpa_WRNO9-Sq4SSxHFn0' }).then(token => {
+                            if (token) db.ref('conductores/' + telefono + '/fcmToken').set(token);
+                        }).catch(err => console.log('Error FCM:', err));
+                    }
+                });
+            }
         }
 
         function mostrarFormulario() { 
@@ -471,25 +464,86 @@
             }
         }
 
+        function cedulaTapada(ced){
+            if(!ced) return 'Sin verificar';
+            var c = String(ced);
+            var partes = c.split('-');
+            if(partes.length===3) return partes[0]+'-***-'+partes[2];
+            return c.slice(0,2)+'***'+c.slice(-3);
+        }
+        function estrellasHTML(n){
+            n = parseFloat(n||5); if(!n) n=5;
+            var llenas = Math.round(n);
+            return '⭐'.repeat(Math.max(0,Math.min(5,llenas))) + ' ' + n.toFixed(1);
+        }
+        // Bloqueo en 1 clic: ese pasajero no le vuelve a salir a este conductor
+        window.bloquearPasajero = function(telPasajero, nombre){
+            if(!telPasajero) return;
+            if(!confirm('¿Bloquear a ' + (nombre||'este pasajero') + '?\nNo te volverán a salir sus viajes.')) return;
+            var telLimpio = String(telPasajero).replace(/\D/g,'');
+            db.ref('conductores/' + datos.telefono + '/pasajeros_bloqueados/' + telLimpio).set({
+                nombre: nombre||'', fecha: new Date().toISOString(), motivo: 'bloqueo_desde_panel'
+            }).then(()=>{ alert('⛔ Pasajero bloqueado.'); });
+        };
+        window.rechazarViaje = function(id){
+            var el = document.getElementById('pedido_' + id);
+            if(el) el.remove();
+        };
+
         function mostrarPedido(id, p) {
             if(document.getElementById('pedido_' + id)) return;
-            // Si por alguna razón extraña se abrió la tarjeta pero está desconectado, la borramos de inmediato
             if(!conductorConectado) return;
 
-            const estaBloqueado = (adminEstado === 'bloqueado' || adminEstado === 'pendiente');
-            const fotoP = p.foto_pasajero || 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png';
-            const html = `<div class="card" id="pedido_${id}">
+            var estaBloqueado = (adminEstado === 'bloqueado' || adminEstado === 'pendiente');
+            var telPas = String(p.telefono || p.pasajero_celular || p.celular || '').replace(/\D/g,'');
+            // Placeholder estilo inDriver mientras cargamos la verificación del pasajero
+            var fotoP = p.foto_pasajero || 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png';
+            var htmlBase = `<div class="card" id="pedido_${id}">
                 <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
                     <img src="${fotoP}" alt="Cliente" style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid #2EC4E6;background:#111;" onerror="this.src='https://cdn-icons-png.flaticon.com/512/3135/3135715.png'">
-                    <div class="info-row" style="margin:0;">👤 <strong>Cliente:</strong> ${p.pasajero_nombre || 'Cliente'}</div>
+                    <div style="flex:1;">
+                        <div class="info-row" style="margin:0;">👤 <strong>${p.pasajero_nombre || 'Cliente'}</strong></div>
+                        <div id="verif_${id}" style="font-size:13px;color:#FFC107;margin-top:4px;">🔍 Verificando pasajero...</div>
+                    </div>
                 </div>
                 <div class="info-row">📍 <strong>Origen:</strong> ${p.origen}</div>
                 <div class="info-row">🏁 <strong>Destino:</strong> ${p.destino}</div>
                 <div class="precio">Total: B/. ${p.precio || "0.00"}</div>
                 ${p.metodo_pago ? `<div class="info-row" style="color:#ffc107;">💰 <strong>Pago:</strong> ${p.metodo_pago.toUpperCase()}</div>` : ''}
-                ${estaBloqueado ? `<button style="background:#dc3545; color:white;" disabled>⛔ CUENTA INACTIVA</button>` : `<button style="background: #28a745; color: white;" onclick="aceptar('${id}')">✅ ACEPTAR VIAJE</button>`}
+                <div style="display:flex;gap:8px;">
+                    ${estaBloqueado ? `<button style="background:#dc3545; color:white;" disabled>⛔ CUENTA INACTIVA</button>` : `<button style="background: #28a745; color: white;flex:2;" onclick="aceptar('${id}')">✅ ACEPTAR VIAJE</button><button style="background:#333;color:#ccc;flex:1;" onclick="rechazarViaje('${id}')">❌ RECHAZAR</button>`}
+                </div>
+                <button style="background:transparent;color:#dc3545;border:1px solid #dc3545;padding:8px;font-size:13px;margin-top:4px;" onclick="bloquearPasajero('${telPas}','${(p.pasajero_nombre||'').replace(/'/g,'')}')">⛔ Bloquear a este pasajero</button>
             </div>`;
-            document.getElementById('contenedor').insertAdjacentHTML('beforeend', html);
+            document.getElementById('contenedor').insertAdjacentHTML('beforeend', htmlBase);
+
+            // --- Verificación automática del pasajero (estilo inDriver + sello) ---
+            // Si el pasajero está bloqueado por este conductor, no le mostramos el viaje
+            if(telPas && datos && datos.telefono){
+                db.ref('conductores/' + datos.telefono + '/pasajeros_bloqueados/' + telPas).once('value').then(function(bSnap){
+                    if(bSnap.exists()){
+                        var el = document.getElementById('pedido_' + id);
+                        if(el) el.remove();
+                        return;
+                    }
+                    return db.ref('pasajeros/' + telPas).once('value');
+                }).then(function(snap){
+                    if(!snap) return;
+                    var pas = snap.val() || {};
+                    var el = document.getElementById('verif_' + id);
+                    if(!el) return;
+                    var esVerificado = (pas.estado === 'aprobado' || pas.auto_aprobado === true || pas.verificacion);
+                    var estrellas = pas.estrellas_pasajero || pas.calificacion || 5;
+                    var viajes = pas.viajes_completados || 0;
+                    if(esVerificado){
+                        el.innerHTML = '✅ <b style="color:#28a745;">VERIFICADO</b> • Cédula ' + cedulaTapada(pas.cedula) + ' • ' + estrellasHTML(estrellas) + ' • ' + viajes + ' viajes';
+                        el.style.color = '#28a745';
+                    } else {
+                        el.innerHTML = '⚠️ <b style="color:#dc3545;">SIN VERIFICAR</b> - Ten cuidado, no se pudo verificar su cédula';
+                        el.style.color = '#dc3545';
+                    }
+                }).catch(function(){});
+            }
         }
 
         window.aceptar = (id) => {

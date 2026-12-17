@@ -3,7 +3,7 @@
 // Cache PWA + FCM (segundo plano) + click notificacion
 // GUARDAR COMO: sw.js
 // ============================================
-const CACHE_NAME = "clickgotaxi-v12";
+const CACHE_NAME = "clickgotaxi-v13";
 
 const urlsToCache = [
   "/PreetyTaxi/",
@@ -70,7 +70,7 @@ try {
   importScripts("https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js");
   importScripts("https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js");
   firebase.initializeApp({
-    apiKey: "AIzaSyBgHRPE3VoJuRvSO-5NL2QXgDSgUY2eTHQ4",
+    apiKey: "AIzaSyBghRPE3VoJuRvSO-5NL2QxDSgUY2eTHQ4",
     databaseURL: "https://preetytaxiapp-default-rtdb.firebaseio.com",
     projectId: "preetytaxiapp",
     messagingSenderId: "862430101484",

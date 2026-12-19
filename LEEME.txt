@@ -1,0 +1,28 @@
+CLICK & GO TAXI - CAPACITOR
+============================
+Sube TODO el contenido de esta carpeta a la RAIZ de tu repo actual de GitHub.
+No borres tus HTML actuales. No renombres el repo.
+
+Quedan asi:
+  package.json
+  capacitor.config.json
+  www/index.html
+  www/push-nativo.html
+  .github/workflows/build-apk.yml
+
+ANTES de compilar, en Firebase:
+1. Consola Firebase > proyecto preetytaxiapp > Agregar app > Android
+2. Nombre del paquete: com.clickgotaxi.app
+3. Descarga google-services.json
+4. Abre ese archivo con Bloc de notas, copia TODO y guardalo en GitHub:
+   Repo > Settings > Secrets and variables > Actions > New repository secret
+   Nombre: GOOGLE_SERVICES_JSON
+   Valor: todo el contenido del google-services.json pegado tal cual
+
+Para compilar:
+Repo > pestana Actions > Compilar APK ClickGoTaxi > Run workflow
+Al terminar, entra a esa corrida y descarga el artefacto clickgotaxi-apk.
+Adentro va app-debug.apk, ese se instala en el celular para probar.
+
+Este primer APK es de prueba (debug). Cuando el push funcione minimizado,
+hacemos el firmado para repartir a los 60 y para Play Store.

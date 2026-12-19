@@ -1,0 +1,17 @@
+{
+  "appId": "com.clickgotaxi.app",
+  "appName": "Click & Go Taxi",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
+    }
+  }
+}

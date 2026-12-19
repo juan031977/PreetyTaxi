@@ -1,0 +1,39 @@
+
+<script>
+/* Push nativo Capacitor: solo actua dentro del APK, en web no hace nada */
+(function(){
+  function esNativo(){return window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform();}
+  function plugin(){return window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.PushNotifications;}
+  window.activarPushNativo=function(){
+    if(!esNativo()||!plugin())return false;
+    var Push=plugin();
+    Push.requestPermissions().then(function(r){
+      if(r.receive!=='granted'){alert('Permiso de notificaciones NO dado');return;}
+      return Push.register();
+    }).catch(function(e){alert('Error push nativo: '+e.message);});
+    return true;
+  };
+  if(!esNativo())return;
+  var Push=plugin();if(!Push)return;
+  Push.addListener('registration',function(token){
+    try{
+      var d=(typeof leerSesion==='function')?leerSesion():null;
+      var tel=d&&(d.telefono||d.celular);
+      if(tel&&window.db){db.ref('conductores/'+tel+'/fcmToken').set(token.value);alert('✅ TOKEN NATIVO GUARDADO\nYa puedes minimizar y apagar pantalla');}
+      else{window._tokenNativo=token.value;}
+    }catch(e){console.log(e);}
+  });
+  Push.addListener('registrationError',function(e){alert('Error registrando push: '+JSON.stringify(e));});
+  Push.addListener('pushNotificationReceived',function(n){
+    if(typeof reproducirSonido==='function')reproducirSonido();
+    if(typeof cargarPendientes==='function'){cargarPendientes();setTimeout(cargarPendientes,1200);}
+  });
+  Push.addListener('pushNotificationActionPerformed',function(n){
+    if(typeof cargarPendientes==='function'){cargarPendientes();setTimeout(cargarPendientes,1200);setTimeout(cargarPendientes,3000);}
+  });
+  /* El boton naranja usa push nativo dentro del APK */
+  var anterior=window.activarAvisosManual;
+  window.activarAvisosManual=function(){ if(!window.activarPushNativo()&&anterior)anterior(); };
+  setTimeout(function(){window.activarPushNativo();},2500);
+})();
+</script>

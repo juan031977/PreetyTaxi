@@ -6,7 +6,7 @@ on:
       - 'panel_trabajo.html'
       - 'capacitor.config.json'
       - 'package.json'
-      - '.【entity-github¦canonical_name=GitHub】/workflows/build-apk.yml'
+      - '.github/workflows/build-apk.yml'
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -34,12 +34,31 @@ jobs:
         run: |
           if [ -z "$GS" ]; then echo "FALTA el secreto GOOGLE_SERVICES_JSON"; exit 1; fi
           case "$GS" in "{"*) printf '%s' "$GS" > android/app/google-services.json ;; *) echo "$GS" | base64 -d > android/app/google-services.json ;; esac
+          echo "--- paquete en google-services.json ---"
+          grep -o '"package_name": "[^"]*"' android/app/google-services.json || (echo "SIN package_name, secreto malo"; exit 1)
+          grep -q 'com.clickgotaxi.app' android/app/google-services.json || (echo "PAQUETE NO CALZA"; exit 1)
       - name: Activar plugin de Google Services
         run: |
-          grep -q "google-services" android/build.gradle || sed -i "s|classpath 'com.android.tools.build:gradle|classpath 'com.google.gms:google-services:4.4.2'\n        classpath 'com.android.tools.build:gradle|" android/build.gradle
-          grep -q "com.google.gms.google-services" android/app/build.gradle || echo "apply plugin: 'com.google.gms.google-services'" >> android/app/build.gradle
+          if ! grep -q "google-services" android/build.gradle; then
+            sed -i "s|classpath 'com.android.tools.build:gradle|classpath 'com.google.gms:google-services:4.4.2'\n        classpath 'com.android.tools.build:gradle|" android/build.gradle
+          fi
+          if ! grep -q "com.google.gms.google-services" android/app/build.gradle; then
+            echo "" >> android/app/build.gradle
+            echo "apply plugin: 'com.google.gms.google-services'" >> android/app/build.gradle
+          fi
+          echo "--- android/build.gradle ---"
+          grep -n "classpath" android/build.gradle
+          echo "--- android/app/build.gradle plugins ---"
+          grep -n "apply plugin" android/app/build.gradle
+          grep -q "com.google.gms:google-services" android/build.gradle || (echo "NO se activo classpath google-services"; exit 1)
+          grep -q "com.google.gms.google-services" android/app/build.gradle || (echo "NO se activo apply plugin"; exit 1)
       - name: Sincronizar Capacitor
         run: npx cap sync android
+      - name: Verificar plugin push en Android
+        run: |
+          echo "--- plugins Capacitor ---"
+          cat android/capacitor.settings.gradle || true
+          grep -R "push-notifications" android/capacitor.settings.gradle android/app/capacitor.build.gradle || echo "AVISO: no se ve push-notifications en gradle"
       - name: Compilar APK de prueba
         working-directory: android
         run: ./gradlew assembleDebug

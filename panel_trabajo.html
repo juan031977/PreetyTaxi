@@ -117,7 +117,7 @@ function arrancarPanel(){
   conductorConectado=estaba;
   db.ref('conductores/'+datos.telefono).update({enServicio:estaba,ultimaActividad:firebase.database.ServerValue.TIMESTAMP});
   if(estaba)setTimeout(iniciarHeartbeat,1500);
-  escucharEstadoConductor(datos.telefono);pedirPermisoNotificaciones(datos.telefono);escucharAvisoGlobal();setTimeout(cargarPendientes,1500);setTimeout(cargarPendientes,3500);
+  escucharEstadoConductor(datos.telefono);pedirPermisoNotificaciones(datos.telefono);escucharAvisoGlobal();
 }
 
 /* Si se borró todo, recuperar desde Firebase solo con el número */
@@ -188,22 +188,10 @@ window.addEventListener('pagehide',function(){detenerHeartbeat();});
 document.addEventListener('visibilitychange',function(){
   if(document.visibilityState==='hidden')return;
   var guardado=false;try{guardado=localStorage.getItem('en_servicio')==='true';}catch(e){}
-  if((conductorConectado||guardado)&&datos&&datos.telefono){conductorConectado=true;db.ref('conductores/'+datos.telefono).update({enServicio:true,ultimaActividad:firebase.database.ServerValue.TIMESTAMP});iniciarHeartbeat();gestionarEscuchasDeViajes();cargarPendientes();setTimeout(cargarPendientes,1200);setTimeout(cargarPendientes,3000);}
+  if((conductorConectado||guardado)&&datos&&datos.telefono){conductorConectado=true;db.ref('conductores/'+datos.telefono).update({enServicio:true,ultimaActividad:firebase.database.ServerValue.TIMESTAMP});iniciarHeartbeat();}
 });
-
-function cargarPendientes(){
-  if(!datos||!datos.telefono||estoyEnViajeActivo)return;
-  var guardado=false;try{guardado=localStorage.getItem('en_servicio')==='true';}catch(e){}
-  if(!conductorConectado&&guardado)conductorConectado=true;
-  if(!conductorConectado)return;
-  if(adminEstado==='bloqueado'||adminEstado==='pendiente')return;
-  db.ref('viajes').orderByChild('estado').equalTo('pendiente').once('value').then(function(snap){
-    if(!snap.exists())return;
-    snap.forEach(function(child){ mostrarPedido(child.key,child.val()); });
-  }).catch(function(e){console.log('cargarPendientes',e);});
-}
 function gestionarEscuchasDeViajes(){
-  if(listenerNuevoViaje){db.ref('viajes').orderByChild('estado').equalTo('pendiente').off('child_added',listenerNuevoViaje);listenerNuevoViaje=null;}
+  if(listenerNuevoViaje&&(!conductorConectado||adminEstado==='bloqueado'||adminEstado==='pendiente')){db.ref('viajes').orderByChild('estado').equalTo('pendiente').off('child_added',listenerNuevoViaje);listenerNuevoViaje=null;}
   if(datos&&datos.telefono){
     db.ref('viajes').orderByChild('conductorCel').equalTo(datos.telefono).off('value');
     db.ref('viajes').orderByChild('conductorCel').equalTo(datos.telefono).on('value',snap=>{
@@ -220,9 +208,10 @@ function gestionarEscuchasDeViajes(){
       }
     });
   }
-  if(conductorConectado&&adminEstado!=='bloqueado'&&adminEstado!=='pendiente'){
+  if(conductorConectado&&adminEstado!=='bloqueado'&&adminEstado!=='pendiente'&&!listenerNuevoViaje){
     listenerNuevoViaje=snap=>{
       if(!conductorConectado||estoyEnViajeActivo)return;
+      if(document.getElementById('pedido_'+snap.key))return;
       const viaje=snap.val();reproducirSonido();mostrarPedido(snap.key,viaje);
       if(window.Notification&&Notification.permission==='granted'&&navigator.serviceWorker){
         navigator.serviceWorker.ready.then(reg=>{reg.showNotification('🚕 ¡Nuevo viaje disponible!',{body:'De '+viaje.origen+' a '+viaje.destino+' - B/. '+viaje.precio,icon:'./icon-192.png',badge:'./badge.png',vibrate:[200,100,200],requireInteraction:true,tag:'viaje-nuevo'});});

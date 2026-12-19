@@ -192,14 +192,16 @@ document.addEventListener('visibilitychange',function(){
 });
 function gestionarEscuchasDeViajes(){
   if(listenerNuevoViaje){db.ref('viajes').orderByChild('estado').equalTo('pendiente').off('child_added',listenerNuevoViaje);listenerNuevoViaje=null;}
-  if(datos&&datos.telefono){
-    db.ref('viajes').orderByChild('conductorCel').equalTo(datos.telefono).off('value');
+  if(datos&&datos.telefono&&!window._escuchandoPropios){
+    window._escuchandoPropios=true;
     db.ref('viajes').orderByChild('conductorCel').equalTo(datos.telefono).on('value',snap=>{
       let hay=false,viajeData=null;
       snap.forEach(child=>{const v=child.val();if(['conductor_asignado','conductor_llego','viaje_iniciado'].includes(v.estado)){hay=true;estoyEnViajeActivo=true;viajeData=v;renderizarActivo(child.key,v);}});
       if(!hay){
         estoyEnViajeActivo=false;if(intervaloReloj)clearInterval(intervaloReloj);
-        document.getElementById('contenedor').innerHTML=conductorConectado?'<div style="text-align:center;padding:35px;color:#2EC4E6">🟢 Estás en línea. Buscando viajes cercanos...</div>':'<div style="text-align:center;padding:35px;color:#666">💤 Estás fuera de servicio.<br>No recibirás alertas ni viajes nuevos.</div>';
+        if(!document.querySelector('[id^="pedido_"]')){
+          document.getElementById('contenedor').innerHTML=conductorConectado?'<div id="msgEspera" style="text-align:center;padding:35px;color:#2EC4E6">🟢 Estás en línea. Buscando viajes cercanos...</div>':'<div id="msgEspera" style="text-align:center;padding:35px;color:#666">💤 Estás fuera de servicio.<br>No recibirás alertas ni viajes nuevos.</div>';
+        }
       }else{
         if(intervaloReloj)clearInterval(intervaloReloj);
         if(viajeData&&viajeData.estado==='conductor_asignado'&&viajeData.tiempoAsignacion){
@@ -217,7 +219,8 @@ function gestionarEscuchasDeViajes(){
       }
     };
     db.ref('viajes').orderByChild('estado').equalTo('pendiente').on('child_added',listenerNuevoViaje);
-    db.ref('viajes').orderByChild('estado').equalTo('pendiente').on('child_removed',snap=>{const t=document.getElementById('pedido_'+snap.key);if(t)t.remove();});
+    if(!window._escuchandoBorrados){window._escuchandoBorrados=true;
+    db.ref('viajes').orderByChild('estado').equalTo('pendiente').on('child_removed',snap=>{const t=document.getElementById('pedido_'+snap.key);if(t)t.remove();if(!document.querySelector('[id^="pedido_"]')&&!estoyEnViajeActivo&&conductorConectado&&!document.getElementById('msgEspera'))document.getElementById('contenedor').innerHTML='<div id="msgEspera" style="text-align:center;padding:35px;color:#2EC4E6">🟢 Estás en línea. Buscando viajes cercanos...</div>';});}
   }
 }
 function cedulaTapada(ced){if(!ced)return'Sin verificar';var c=String(ced),p=c.split('-');if(p.length===3)return p[0]+'-***-'+p[2];return c.slice(0,2)+'***'+c.slice(-3);}
@@ -236,6 +239,7 @@ function mostrarPedido(id,p){
   +(p.metodo_pago?'<div class="info-row" style="color:#ffc107">💰 <strong>Pago:</strong> '+String(p.metodo_pago).toUpperCase()+'</div>':'')
   +'<div style="display:flex;gap:8px">'+(bloqueado?'<button style="background:#dc3545;color:#fff" disabled>⛔ CUENTA INACTIVA</button>':'<button style="background:#28a745;color:#fff;flex:2" onclick="aceptar(\''+id+'\')">✅ ACEPTAR VIAJE</button><button style="background:#333;color:#ccc;flex:1" onclick="rechazarViaje(\''+id+'\')">❌ RECHAZAR</button>')+'</div>'
   +'<button style="background:transparent;color:#dc3545;border:1px solid #dc3545;padding:8px;font-size:13px" onclick="bloquearPasajero(\''+telPas+'\',\''+String(p.pasajero_nombre||'').replace(/'/g,'')+'\')">⛔ Bloquear a este pasajero</button></div>';
+  var espera=document.getElementById('msgEspera');if(espera)espera.remove();
   document.getElementById('contenedor').insertAdjacentHTML('beforeend',html);
   if(telPas&&datos&&datos.telefono){
     db.ref('conductores/'+datos.telefono+'/pasajeros_bloqueados/'+telPas).once('value').then(function(b){

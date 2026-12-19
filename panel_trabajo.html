@@ -47,7 +47,7 @@ label{font-size:12px;color:#aaa;text-transform:uppercase;font-weight:bold}
 <button class="btn-volver" onclick="window.history.back()">⬅ Volver</button>
 <div class="header">
 <div>
-<div id="txtEstado" style="font-size:16px">Verificando estado...</div><div style="font-size:10px;color:#555">v19dic-4</div>
+<div id="txtEstado" style="font-size:16px">Verificando estado...</div><div style="font-size:10px;color:#555">v19dic-5</div>
 <div style="margin-top:5px">Conductor: <strong id="nombreConductor">Cargando...</strong></div>
 <button class="btn-editar" onclick="mostrarFormulario()">✏ Editar mis datos</button>
 </div>
@@ -75,6 +75,7 @@ label{font-size:12px;color:#aaa;text-transform:uppercase;font-weight:bold}
 <button type="button" onclick="document.getElementById('formularioDatos').style.display='none';document.getElementById('area-viajes').style.display='block'" style="background:#333;color:#ccc">Cancelar</button>
 </div>
 <div id="area-viajes"><div id="contenedor"></div></div>
+<div id="debugLog" style="margin-top:15px;background:#000;border:1px solid #444;border-radius:8px;padding:10px;font-size:11px;color:#0f0;white-space:pre-wrap;word-break:break-all">REGISTRO:</div>
 <script>
 const firebaseConfig={apiKey:"AIzaSyBghRPE3VoJuRvSO-5NL2QxDSgUY2eTHQ4",databaseURL:"https://preetytaxiapp-default-rtdb.firebaseio.com/",projectId:"preetytaxiapp",messagingSenderId:"862430101484",appId:"1:862430101484:web:2f187541a0166274934ac9"};
 if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
@@ -117,7 +118,7 @@ function arrancarPanel(){
   conductorConectado=estaba;
   db.ref('conductores/'+datos.telefono).update({enServicio:estaba,ultimaActividad:firebase.database.ServerValue.TIMESTAMP});
   if(estaba)setTimeout(iniciarHeartbeat,1500);
-  escucharEstadoConductor(datos.telefono);pedirPermisoNotificaciones(datos.telefono);escucharAvisoGlobal();
+  escucharEstadoConductor(datos.telefono);pedirPermisoNotificaciones(datos.telefono);escucharAvisoGlobal();setTimeout(cargarPendientes,1500);setTimeout(cargarPendientes,3500);
 }
 
 /* Si se borró todo, recuperar desde Firebase solo con el número */
@@ -184,14 +185,30 @@ function toggleConexion(){
   try{localStorage.setItem('en_servicio',nuevo?'true':'false');}catch(e){}
   db.ref('conductores/'+datos.telefono).update({enServicio:nuevo,ultimaActividad:firebase.database.ServerValue.TIMESTAMP}).then(()=>{if(nuevo)iniciarHeartbeat();else detenerHeartbeat();});
 }
-window.addEventListener('pageshow',function(){cargarPendientes();setTimeout(cargarPendientes,1200);});
+window.addEventListener('pageshow',function(){logD('pageshow');cargarPendientes();setTimeout(cargarPendientes,1200);});
 window.addEventListener('focus',function(){cargarPendientes();});
+db.ref('viajes').on('child_changed',function(snap){var v=snap.val()||{};if(document.getElementById('pedido_'+snap.key))logD('CAMBIO viaje en pantalla '+String(snap.key).slice(-6)+' estado='+v.estado+' conductor='+(v.conductorCel||'-'));});
 window.addEventListener('pagehide',function(){detenerHeartbeat();});
 document.addEventListener('visibilitychange',function(){
   if(document.visibilityState==='hidden')return;
   var guardado=false;try{guardado=localStorage.getItem('en_servicio')==='true';}catch(e){}
-  if((conductorConectado||guardado)&&datos&&datos.telefono){conductorConectado=true;db.ref('conductores/'+datos.telefono).update({enServicio:true,ultimaActividad:firebase.database.ServerValue.TIMESTAMP});iniciarHeartbeat();}
+  if((conductorConectado||guardado)&&datos&&datos.telefono){conductorConectado=true;db.ref('conductores/'+datos.telefono).update({enServicio:true,ultimaActividad:firebase.database.ServerValue.TIMESTAMP});iniciarHeartbeat();gestionarEscuchasDeViajes();cargarPendientes();setTimeout(cargarPendientes,1200);setTimeout(cargarPendientes,3000);}
 });
+function cargarPendientes(){
+  if(!datos||!datos.telefono||estoyEnViajeActivo)return;
+  db.ref('conductores/'+datos.telefono).once('value').then(function(cs){
+    var c=cs.val()||{};adminEstado=c.estado||adminEstado;
+    var guardado=false;try{guardado=localStorage.getItem('en_servicio')==='true';}catch(e){}
+    if(c.enServicio===true||guardado)conductorConectado=true;
+    if(!conductorConectado){logD('cargarPendientes: no conectado');return;}
+    if(adminEstado==='bloqueado')return;
+    return db.ref('viajes').orderByChild('estado').equalTo('pendiente').once('value').then(function(snap){
+      logD('cargarPendientes encontro '+(snap.exists()?snap.numChildren():0)+' pendientes');
+      if(!snap.exists())return;
+      snap.forEach(function(child){mostrarPedido(child.key,child.val());});
+    });
+  }).catch(function(e){logD('cargarPendientes error '+e.message);});
+}
 function gestionarEscuchasDeViajes(){
   if(listenerNuevoViaje&&(!conductorConectado||adminEstado==='bloqueado'||adminEstado==='pendiente')){db.ref('viajes').orderByChild('estado').equalTo('pendiente').off('child_added',listenerNuevoViaje);listenerNuevoViaje=null;}
   if(datos&&datos.telefono&&!window._escuchandoPropios){
@@ -203,7 +220,7 @@ function gestionarEscuchasDeViajes(){
         estoyEnViajeActivo=false;if(intervaloReloj)clearInterval(intervaloReloj);
         if(!document.querySelector('[id^="pedido_"]')){
           document.getElementById('contenedor').innerHTML=conductorConectado?'<div id="msgEspera" style="text-align:center;padding:35px;color:#2EC4E6">🟢 Estás en línea. Buscando viajes cercanos...</div>':'<div id="msgEspera" style="text-align:center;padding:35px;color:#666">💤 Estás fuera de servicio.<br>No recibirás alertas ni viajes nuevos.</div>';
-        }
+        } else { logD('viajes propios: no borro, hay pendientes en pantalla'); }
       }else{
         if(intervaloReloj)clearInterval(intervaloReloj);
         if(viajeData&&viajeData.estado==='conductor_asignado'&&viajeData.tiempoAsignacion){
@@ -216,6 +233,7 @@ function gestionarEscuchasDeViajes(){
     listenerNuevoViaje=snap=>{
       if(!conductorConectado||estoyEnViajeActivo)return;
       if(document.getElementById('pedido_'+snap.key))return;
+      logD('NUEVO pendiente '+String(snap.key).slice(-6));
       const viaje=snap.val();reproducirSonido();mostrarPedido(snap.key,viaje);
       if(window.Notification&&Notification.permission==='granted'&&navigator.serviceWorker){
         navigator.serviceWorker.ready.then(reg=>{reg.showNotification('🚕 ¡Nuevo viaje disponible!',{body:'De '+viaje.origen+' a '+viaje.destino+' - B/. '+viaje.precio,icon:'./icon-192.png',badge:'./badge.png',vibrate:[200,100,200],requireInteraction:true,tag:'viaje-nuevo'});});
@@ -223,7 +241,7 @@ function gestionarEscuchasDeViajes(){
     };
     db.ref('viajes').orderByChild('estado').equalTo('pendiente').on('child_added',listenerNuevoViaje);
     if(!window._escuchandoBorrados){window._escuchandoBorrados=true;
-    db.ref('viajes').orderByChild('estado').equalTo('pendiente').on('child_removed',snap=>{const t=document.getElementById('pedido_'+snap.key);if(t)t.remove();if(!document.querySelector('[id^="pedido_"]')&&!estoyEnViajeActivo&&conductorConectado&&!document.getElementById('msgEspera'))document.getElementById('contenedor').innerHTML='<div id="msgEspera" style="text-align:center;padding:35px;color:#2EC4E6">🟢 Estás en línea. Buscando viajes cercanos...</div>';});}
+    db.ref('viajes').orderByChild('estado').equalTo('pendiente').on('child_removed',snap=>{logD('BORRADO child_removed '+String(snap.key).slice(-6)+' estado='+(snap.val()&&snap.val().estado));const t=document.getElementById('pedido_'+snap.key);if(t)t.remove();if(!document.querySelector('[id^="pedido_"]')&&!estoyEnViajeActivo&&conductorConectado&&!document.getElementById('msgEspera'))document.getElementById('contenedor').innerHTML='<div id="msgEspera" style="text-align:center;padding:35px;color:#2EC4E6">🟢 Estás en línea. Buscando viajes cercanos...</div>';});}
   }
 }
 function cedulaTapada(ced){if(!ced)return'Sin verificar';var c=String(ced),p=c.split('-');if(p.length===3)return p[0]+'-***-'+p[2];return c.slice(0,2)+'***'+c.slice(-3);}
@@ -242,11 +260,11 @@ function mostrarPedido(id,p){
   +(p.metodo_pago?'<div class="info-row" style="color:#ffc107">💰 <strong>Pago:</strong> '+String(p.metodo_pago).toUpperCase()+'</div>':'')
   +'<div style="display:flex;gap:8px">'+(bloqueado?'<button style="background:#dc3545;color:#fff" disabled>⛔ CUENTA INACTIVA</button>':'<button style="background:#28a745;color:#fff;flex:2" onclick="aceptar(\''+id+'\')">✅ ACEPTAR VIAJE</button><button style="background:#333;color:#ccc;flex:1" onclick="rechazarViaje(\''+id+'\')">❌ RECHAZAR</button>')+'</div>'
   +'<button style="background:transparent;color:#dc3545;border:1px solid #dc3545;padding:8px;font-size:13px" onclick="bloquearPasajero(\''+telPas+'\',\''+String(p.pasajero_nombre||'').replace(/'/g,'')+'\')">⛔ Bloquear a este pasajero</button></div>';
-  var espera=document.getElementById('msgEspera');if(espera)espera.remove();
+  logD('DIBUJA pedido '+String(id).slice(-6));var espera=document.getElementById('msgEspera');if(espera)espera.remove();
   document.getElementById('contenedor').insertAdjacentHTML('beforeend',html);
   if(telPas&&datos&&datos.telefono){
     db.ref('conductores/'+datos.telefono+'/pasajeros_bloqueados/'+telPas).once('value').then(function(b){
-      if(b.exists()){var el=document.getElementById('pedido_'+id);if(el)el.remove();return null;}
+      if(b.exists()){logD('BORRADO por pasajero bloqueado '+String(id).slice(-6));var el=document.getElementById('pedido_'+id);if(el)el.remove();return null;}
       return db.ref('pasajeros/'+telPas).once('value');
     }).then(function(snap){
       if(!snap)return;var pas=snap.val()||{},el=document.getElementById('verif_'+id);if(!el)return;

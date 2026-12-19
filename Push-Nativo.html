@@ -1,0 +1,45 @@
+<script>
+/* Push nativo Capacitor v2: registra el plugin correctamente sin bundler */
+(function(){
+  function esNativo(){return window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform();}
+  var Push=null;
+  function plugin(){
+    if(Push)return Push;
+    if(!window.Capacitor)return null;
+    if(Capacitor.Plugins&&Capacitor.Plugins.PushNotifications)Push=Capacitor.Plugins.PushNotifications;
+    else if(Capacitor.registerPlugin)Push=Capacitor.registerPlugin('PushNotifications');
+    return Push;
+  }
+  window.activarPushNativo=function(){
+    if(!esNativo()){alert('No estoy dentro del APK nativo');return false;}
+    var P=plugin();
+    if(!P){alert('Plugin PushNotifications no disponible');return false;}
+    P.requestPermissions().then(function(r){
+      if(r.receive!=='granted'){alert('Permiso de notificaciones NO dado: '+JSON.stringify(r));return;}
+      return P.register();
+    }).catch(function(e){alert('Error push nativo: '+(e&&e.message?e.message:JSON.stringify(e)));});
+    return true;
+  };
+  if(!esNativo())return;
+  var P=plugin();if(!P)return;
+  P.addListener('registration',function(token){
+    try{
+      var d=(typeof leerSesion==='function')?leerSesion():null;
+      var tel=d&&(d.telefono||d.celular);
+      if(tel&&window.db){db.ref('conductores/'+tel+'/fcmToken').set(token.value);alert('✅ TOKEN NATIVO GUARDADO\nYa puedes minimizar y apagar pantalla');}
+      else{window._tokenNativo=token.value;alert('Token nativo recibido, conectate y toca ACTIVAR AVISOS otra vez');}
+    }catch(e){alert('Error guardando token: '+e.message);}
+  });
+  P.addListener('registrationError',function(e){alert('Error registrando push: '+JSON.stringify(e));});
+  P.addListener('pushNotificationReceived',function(n){
+    if(typeof reproducirSonido==='function')reproducirSonido();
+    if(typeof cargarPendientes==='function'){cargarPendientes();setTimeout(cargarPendientes,1200);}
+  });
+  P.addListener('pushNotificationActionPerformed',function(n){
+    if(typeof cargarPendientes==='function'){cargarPendientes();setTimeout(cargarPendientes,1200);setTimeout(cargarPendientes,3000);}
+  });
+  var anterior=window.activarAvisosManual;
+  window.activarAvisosManual=function(){window.activarPushNativo();};
+  setTimeout(function(){window.activarPushNativo();},2500);
+})();
+</script>

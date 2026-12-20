@@ -1,17 +1,15 @@
 <script>
-/* Push nativo Capacitor v4: registro automatico con estado visible */
+/* Push nativo Capacitor v5: token + guardar con numero aunque no detecte sesion */
 (function(){
-  var banner=null;
+  var banner=null, ultimoToken=null;
   function estado(txt,color){
     if(!banner){
       banner=document.createElement('div');
-      banner.id='estadoPushNativo';
       banner.style.cssText='position:fixed;top:0;left:0;right:0;z-index:999999;color:#fff;padding:10px;font-weight:bold;font-size:14px;text-align:center;font-family:Arial';
-      banner.onclick=function(){window.activarPushNativo();};
+      banner.onclick=function(){ if(ultimoToken)guardarToken(ultimoToken,true); else window.activarPushNativo(); };
       document.body.appendChild(banner);
     }
-    banner.style.background=color||'#334155';
-    banner.textContent=txt;
+    banner.style.background=color||'#334155';banner.textContent=txt;
   }
   function esNativo(){return !!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());}
   var Push=null;
@@ -22,37 +20,49 @@
     else if(Capacitor.registerPlugin)Push=Capacitor.registerPlugin('PushNotifications');
     return Push;
   }
+  function buscarTelefono(){
+    try{ if(window.tel&&String(window.tel).length>=7)return String(window.tel).replace(/\D/g,''); }catch(e){}
+    try{ var d=(typeof leerSesion==='function')?leerSesion():null; if(d&&(d.telefono||d.celular))return String(d.telefono||d.celular).replace(/\D/g,''); }catch(e){}
+    try{
+      for(var i=0;i<localStorage.length;i++){
+        var k=localStorage.key(i),v=localStorage.getItem(k)||'';
+        var m=v.match(/"(?:telefono|celular|phone)"\s*:\s*"?(\d{7,15})"?/);
+        if(m)return m[1];
+        if(/tel|celular|phone/i.test(k)&&/^\d{7,15}$/.test(v.trim()))return v.trim();
+      }
+    }catch(e){}
+    return null;
+  }
+  function guardarToken(token,pedir){
+    ultimoToken=token;
+    var tel=buscarTelefono();
+    if(!tel&&pedir){
+      tel=prompt('Escribe tu numero de conductor para guardar el token nativo:','');
+      if(tel)tel=String(tel).replace(/\D/g,'');
+    }
+    if(!tel){estado('TOKEN NATIVO recibido. Toca esta franja y escribe tu numero','#d97706');return;}
+    if(!window.db){estado('TOKEN recibido pero Firebase no cargo todavia. Toca la franja otra vez','#d97706');return;}
+    db.ref('conductores/'+tel+'/fcmToken').set(token).then(function(){
+      estado('✅ TOKEN NATIVO GUARDADO para '+tel,'#16a34a');
+    }).catch(function(e){estado('Error guardando token: '+e.message,'#b91c1c');});
+  }
   window.activarPushNativo=function(){
-    estado('PUSH: revisando... nativo='+esNativo(),'#334155');
+    if(ultimoToken){guardarToken(ultimoToken,true);return true;}
     if(!esNativo()){estado('PUSH: no estoy en APK nativo','#b91c1c');return false;}
-    var P=plugin();
-    if(!P){estado('PUSH: plugin NO disponible','#b91c1c');return false;}
+    var P=plugin();if(!P){estado('PUSH: plugin NO disponible','#b91c1c');return false;}
     estado('PUSH: pidiendo permiso...','#334155');
     P.requestPermissions().then(function(r){
-      estado('PUSH: permiso '+JSON.stringify(r),'#334155');
       if(r.receive!=='granted'){estado('PUSH: permiso NO dado','#b91c1c');return;}
       return P.register();
-    }).then(function(){estado('PUSH: esperando token de Firebase...','#334155');})
+    }).then(function(){ if(!ultimoToken)estado('PUSH: esperando token de Firebase...','#334155'); })
     .catch(function(e){estado('PUSH ERROR: '+(e&&e.message?e.message:JSON.stringify(e)),'#b91c1c');});
     return true;
   };
   function arrancar(){
-    estado('PUSH v4 cargado. Nativo='+esNativo(),'#334155');
+    estado('PUSH v5 cargado. Nativo='+esNativo(),'#334155');
     if(!esNativo())return;
-    var P=plugin();
-    if(!P){estado('PUSH: plugin NO disponible','#b91c1c');return;}
-    P.addListener('registration',function(token){
-      var d=(typeof leerSesion==='function')?leerSesion():null;
-      var tel=d&&(d.telefono||d.celular);
-      if(tel&&window.db){
-        db.ref('conductores/'+tel+'/fcmToken').set(token.value).then(function(){
-          estado('✅ TOKEN NATIVO GUARDADO para '+tel,'#16a34a');
-        }).catch(function(e){estado('PUSH error guardando: '+e.message,'#b91c1c');});
-      }else{
-        window._tokenNativo=token.value;
-        estado('TOKEN NATIVO recibido. Conectate y toca esta franja','#d97706');
-      }
-    });
+    var P=plugin();if(!P){estado('PUSH: plugin NO disponible','#b91c1c');return;}
+    P.addListener('registration',function(token){guardarToken(token.value,false);});
     P.addListener('registrationError',function(e){estado('PUSH error registro: '+JSON.stringify(e),'#b91c1c');});
     P.addListener('pushNotificationReceived',function(n){
       if(typeof reproducirSonido==='function')reproducirSonido();

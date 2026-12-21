@@ -125,6 +125,12 @@
             margin-top: 4px;
         }
     </style>
+
+<style>
+/* Taxi asignado a pantalla completa */
+#ui-driver-card,#ui-taxi-camino{position:fixed !important;inset:0 !important;width:100% !important;height:100dvh !important;max-height:100dvh !important;overflow-y:auto !important;z-index:99999 !important;margin:0 !important;border-radius:0 !important;box-sizing:border-box;}
+#ui-taxi-camino{padding:24px 18px 40px !important;}
+</style>
 </head>
 <body>
 
@@ -304,7 +310,7 @@
     </div>
 </div>
 <script>
-    const firebaseConfig = { apiKey: "AIzaSyBghRPE3VoJuRvSO-5NL2QxDSgUY2eTHQ4", databaseURL: "https://preetytaxiapp-default-rtdb.firebaseio.com/" };
+    const firebaseConfig = { apiKey: "AIzaSyBgHRPE3VoJuRvSO-5NL2QXgDSgUY2eTHQ4", databaseURL: "https://preetytaxiapp-default-rtdb.firebaseio.com/" };
     if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
     const db = firebase.database();
     let mapa, directionsService, directionsRenderer;

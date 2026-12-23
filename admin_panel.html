@@ -369,6 +369,7 @@
         <button class="btn btn-corte" onclick="corteDiario()">🌙 BLOQUEO GENERAL (Forzar Cuota B/. 2.00)</button>
         <button class="btn btn-reporte" onclick="window.open('admin_reporte_diario.html', '_blank')">📊 REPORTE DIARIO</button>
         <button class="btn btn-semana" onclick="cierreSemanal()">🔄 RESETEO TOTAL (Borrar Deudas y Viajes)</button>
+        <button class="btn" style="background:#14532d;color:#fff;width:100%;padding:16px;font-size:15px;margin-bottom:10px;" onclick="limpiarViajesViejos()">🧹 LIMPIAR VIAJES VIEJOS (+7 DÍAS)</button>
 
         <div class="reset-box">
             <h2>🆘 RESETEAR VIAJE COLGADO DEL CLIENTE</h2>
@@ -737,6 +738,34 @@
                 alert('Sistema limpio. Todos empiezan de cero.');
             });
         });
+    }
+
+
+    // ===== 🧹 LIMPIEZA DE VIAJES VIEJOS =====
+    // Borra SOLO viajes terminados/cancelados con mas de 7 dias.
+    // Nunca toca viajes pendientes, asignados ni en curso.
+    function limpiarViajesViejos() {
+        const limite = Date.now() - (7 * 24 * 60 * 60 * 1000);
+        const estadosFinales = ['completado','finalizado','terminado','cancelado','cancelado_por_admin','cancelado_por_pasajero','cancelado_por_conductor','rechazado','expirado','sin_conductor'];
+        db.ref('viajes').once('value').then(function(snap){
+            let borrar = {};
+            let conteo = 0;
+            snap.forEach(function(child){
+                const v = child.val() || {};
+                const estado = String(v.estado || '').toLowerCase();
+                if (!estadosFinales.includes(estado)) return;
+                let fecha = Number(v.timestamp || v.creado_en || v.fecha_creacion || 0);
+                if (!fecha && /^\d{12,}$/.test(child.key)) fecha = Number(child.key);
+                if (!fecha && v.fecha) { const p = Date.parse(v.fecha); if (!isNaN(p)) fecha = p; }
+                if (fecha && fecha < limite) { borrar[child.key] = null; conteo++; }
+            });
+            if (!conteo) { alert('✅ No hay viajes viejos para borrar. Todo limpio.'); return; }
+            if (!confirm('Se van a borrar ' + conteo + ' viajes terminados/cancelados de hace mas de 7 dias.\n\nLos viajes de hoy y los que estan en curso NO se tocan.\n\n¿Seguir?')) return;
+            return db.ref('viajes').update(borrar).then(function(){
+                alert('🧹 Listo. Se borraron ' + conteo + ' viajes viejos.');
+                try { cargarViajesActivos(); } catch(e){}
+            });
+        }).catch(function(e){ alert('Error limpiando: ' + e.message); });
     }
 
     // ===== 🆘 RESETEO DE VIAJE COLGADO =====
